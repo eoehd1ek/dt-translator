@@ -12,7 +12,7 @@ import java.time.ZoneId
 class TranslationRateLimiter(private val clock: Clock) {
 	private val kst = ZoneId.of("Asia/Seoul")
 	private val minute = Duration.ofMinutes(1)
-	private val byIp = Caffeine.newBuilder().expireAfterAccess(minute).build<String, ArrayDeque<Instant>>()
+	private val byIp = Caffeine.newBuilder().maximumSize(50_000).expireAfterAccess(minute).build<String, ArrayDeque<Instant>>()
 	private var currentDay: LocalDate? = null
 	private var acceptedToday = 0
 
@@ -25,7 +25,7 @@ class TranslationRateLimiter(private val clock: Clock) {
 			currentDay = today
 			acceptedToday = 0
 		}
-		if (acceptedToday >= 200_000) return secondsUntil(now, today.plusDays(1).atStartOfDay(kst).toInstant())
+		if (acceptedToday >= 30_000) return secondsUntil(now, today.plusDays(1).atStartOfDay(kst).toInstant())
 
 		val requests = byIp.get(ip) { ArrayDeque() }
 		val cutoff = now.minus(minute)

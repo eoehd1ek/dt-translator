@@ -28,10 +28,10 @@ class TranslationRateLimiterTest {
 	}
 
 	@Test
-	fun `global quota admits 200000 and resets at KST midnight without resetting IP quota`() {
+	fun `global quota admits 30000 and resets at KST midnight without resetting IP quota`() {
 		val clock = MutableClock(Instant.parse("2026-12-23T14:59:30Z"))
 		val limiter = TranslationRateLimiter(clock)
-		repeat(200_000) { assertNull(limiter.retryAfter("client-${it / 30}")) }
+		repeat(30_000) { assertNull(limiter.retryAfter("client-${it / 30}")) }
 		assertEquals(30L, limiter.retryAfter("new-client"))
 		clock.now = clock.now.plusSeconds(30)
 		assertNull(limiter.retryAfter("new-client"))

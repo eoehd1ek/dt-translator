@@ -36,8 +36,8 @@ OCR 반투명 배경 노이즈 방어 및 캐시 히트율 향상을 위해 클�
 - **Protection & Rate Limits:**
   - DTO Validation (`400 Bad Request`): `messages` 1~20개, 개별 `text` 최대 200자, 전체 `text` 합산 최대 1,000자.
   - Rate Limit (`429 Too Many Requests`):
-    - IP당 분당 최대 **30회** (`X-Forwarded-For` 고려)
-    - 서버 전역 일일 최대 **50,000회** (KST 자정 기준 초기화)
+    - IP당 분당 최대 **30회** (`X-Forwarded-For` 고려, 추적 IP 캐시 최대 **50,000개**)
+    - 서버 전역 일일 최대 **30,000회** (KST 자정 기준 초기화)
 
 ## 4. Client Spec (`/client`)
 - **Zero-Config UX:** 별도 영역 지정 UI 없이 프로그램과 게임만 켜면 즉시 번역 오버레이가 동작해야 한다.
