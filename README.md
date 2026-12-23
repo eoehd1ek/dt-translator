@@ -45,7 +45,7 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    S1["main 푸시<br/>server / infra"]
+    S1["main(server / infra)<br/>server-v* 태그"]
     S2["GitHub Runner<br/>테스트 / ARM64 빌드"]
     S3["GHCR<br/>이미지 푸시"]
     S4["OCI Runner<br/>이미지 pull / 배포"]

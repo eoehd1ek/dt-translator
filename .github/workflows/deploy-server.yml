@@ -8,6 +8,8 @@ on:
       - "server/**"
       - "infra/**"
       - ".github/workflows/deploy-server.yml"
+    tags:
+      - "server-v*"
   workflow_dispatch:
 
 concurrency:
@@ -47,11 +49,35 @@ jobs:
       - name: Resolve image tags
         id: image
         run: |
+          set -euo pipefail
           IMAGE_NAME="ghcr.io/$(printf '%s' "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')-server"
           SHORT_SHA="${GITHUB_SHA::12}"
-          echo "name=${IMAGE_NAME}" >> "$GITHUB_OUTPUT"
-          echo "ref=${IMAGE_NAME}:sha-${SHORT_SHA}" >> "$GITHUB_OUTPUT"
-          echo "latest=${IMAGE_NAME}:latest" >> "$GITHUB_OUTPUT"
+          SHA_TAG="${IMAGE_NAME}:sha-${SHORT_SHA}"
+          LATEST_TAG="${IMAGE_NAME}:latest"
+
+          if [[ "${GITHUB_REF}" == refs/tags/server-v* ]]; then
+            RAW_TAG="${GITHUB_REF_NAME#server-}"
+            if [[ ! "${RAW_TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+              echo "::error::Invalid server tag format: ${GITHUB_REF_NAME} (expected server-vX.Y.Z)"
+              exit 1
+            fi
+            VERSION_TAG="${IMAGE_NAME}:${RAW_TAG}"
+            DEPLOY_REF="${VERSION_TAG}"
+            TAGS=$(printf '%s\n%s\n%s' "${VERSION_TAG}" "${SHA_TAG}" "${LATEST_TAG}")
+            OCI_VERSION="${RAW_TAG}"
+          else
+            DEPLOY_REF="${SHA_TAG}"
+            TAGS=$(printf '%s\n%s' "${SHA_TAG}" "${LATEST_TAG}")
+            OCI_VERSION="sha-${SHORT_SHA}"
+          fi
+
+          echo "ref=${DEPLOY_REF}" >> "$GITHUB_OUTPUT"
+          echo "version=${OCI_VERSION}" >> "$GITHUB_OUTPUT"
+          {
+            echo "tags<<EOF"
+            printf '%s\n' "${TAGS}"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -70,9 +96,9 @@ jobs:
           file: ./server/Dockerfile
           platforms: linux/arm64
           push: true
-          tags: |
-            ${{ steps.image.outputs.ref }}
-            ${{ steps.image.outputs.latest }}
+          tags: ${{ steps.image.outputs.tags }}
+          labels: |
+            org.opencontainers.image.version=${{ steps.image.outputs.version }}
           cache-from: type=gha,scope=server
           cache-to: type=gha,mode=max,scope=server
 
