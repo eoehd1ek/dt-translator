@@ -3,7 +3,7 @@
 ## 1. Project Overview
 스팀 게임 '데들리 트릭(DeadlyTrick)' 다국어 로비 플레이를 위한 무설정 실시간 양방향 채팅 번역기.
 - 모노레포 구조:
-  - `/server`: Spring Boot 3.x, Java 25, Kotlin, Spring AI (OpenAI), Caffeine Cache
+  - `/server`: Spring Boot 4.x, Java 25, Kotlin, Spring AI (OpenAI) 2.1.x, Caffeine Cache
   - `/client`: C# WPF (.NET 10, Windows)
   - `/infra`: Docker Compose, Nginx
   - `/.github/workflows`: 서버/클라이언트 분리 배포 자동화
