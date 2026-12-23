@@ -16,6 +16,10 @@ import tools.jackson.databind.DeserializationFeature
 import tools.jackson.databind.ObjectMapper
 import java.text.Normalizer
 import java.time.Duration
+import java.util.concurrent.CancellationException
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ExecutionException
 
 internal fun normalizeText(text: String): String = buildString {
 	Normalizer.normalize(text.trim(), Normalizer.Form.NFKC).codePoints().forEach { codePoint ->
@@ -69,11 +73,13 @@ class TranslationService(
 	private val mapper: ObjectMapper,
 ) {
 	private data class CacheKey(val target: TargetLanguage, val normalizedText: String)
+	private data class OwnedMiss(val id: Long, val key: CacheKey, val future: CompletableFuture<String>)
 
 	private val cache = Caffeine.newBuilder()
 		.maximumSize(10_000)
 		.expireAfterAccess(Duration.ofHours(24))
 		.build<CacheKey, String>()
+	private val inFlight = ConcurrentHashMap<CacheKey, CompletableFuture<String>>()
 	private val jsonReader = mapper.reader().with(
 		DeserializationFeature.FAIL_ON_TRAILING_TOKENS,
 		DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY,
@@ -82,35 +88,89 @@ class TranslationService(
 
 	fun translate(request: TranslationRequest): TranslationResponse {
 		val hits = mutableMapOf<Long, String>()
-		val misses = mutableListOf<TranslationMessage>()
-		val missKeys = mutableMapOf<Long, CacheKey>()
-		for (message in request.messages) {
-			val normalized = normalizeText(message.text)
-			val key = normalized.takeIf { it.isNotEmpty() }?.let { CacheKey(request.target, it) }
-			val cached = key?.let { cache.getIfPresent(it) }
-			if (cached != null) {
-				hits[message.id] = cached
-			} else {
-				misses.add(message)
-				if (key != null) missKeys[message.id] = key
+		val ownedMessages = mutableListOf<TranslationMessage>()
+		val ownedMisses = mutableListOf<OwnedMiss>()
+		val awaited = mutableMapOf<Long, CompletableFuture<String>>()
+
+		try {
+			for (message in request.messages) {
+				val normalized = normalizeText(message.text)
+				val key = normalized.takeIf { it.isNotEmpty() }?.let { CacheKey(request.target, it) }
+				if (key == null) {
+					ownedMessages.add(message)
+					continue
+				}
+				val cached = cache.getIfPresent(key)
+				if (cached != null) {
+					hits[message.id] = cached
+					continue
+				}
+				val candidate = CompletableFuture<String>()
+				val existing = inFlight.putIfAbsent(key, candidate)
+				if (existing != null) {
+					awaited[message.id] = existing
+					continue
+				}
+				val owned = OwnedMiss(message.id, key, candidate)
+				ownedMisses.add(owned)
+				// Double-check cache in case a concurrent leader populated cache and evicted inFlight
+				// between our initial cache lookup and putIfAbsent.
+				val raced = cache.getIfPresent(key)
+				if (raced != null) {
+					inFlight.remove(key, candidate)
+					candidate.complete(raced)
+					ownedMisses.removeLast()
+					hits[message.id] = raced
+				} else {
+					ownedMessages.add(message)
+				}
+			}
+
+			if (ownedMessages.isNotEmpty()) {
+				val userJson = mapper.writeValueAsString(ownedMessages)
+				val systemPrompt = prompts[request.target]
+				val raw = try {
+					model.translate(systemPrompt, userJson)
+				} catch (_: RuntimeException) {
+					throw badGateway()
+				}
+				val expectedIds = ownedMessages.mapTo(mutableSetOf()) { it.id }
+				val translations = parseTranslations(raw, expectedIds)
+				// Publish only after every miss has a valid translation.
+				for (owned in ownedMisses) {
+					val translated = translations.getValue(owned.id)
+					cache.put(owned.key, translated)
+					inFlight.remove(owned.key, owned.future)
+					owned.future.complete(translated)
+				}
+				hits.putAll(translations)
+			}
+		} finally {
+			var failure: ResponseStatusException? = null
+			for (owned in ownedMisses) {
+				if (!owned.future.isDone) {
+					inFlight.remove(owned.key, owned.future)
+					owned.future.completeExceptionally(failure ?: badGateway().also { failure = it })
+				}
 			}
 		}
 
-		if (misses.isNotEmpty()) {
-			val userJson = mapper.writeValueAsString(misses)
-			val systemPrompt = prompts[request.target]
-			val raw = try {
-				model.translate(systemPrompt, userJson)
-			} catch (_: RuntimeException) {
-				throw badGateway()
-			}
-			val expectedIds = misses.mapTo(mutableSetOf()) { it.id }
-			val translations = parseTranslations(raw, expectedIds)
-			// Publish only after every miss has a valid translation.
-			missKeys.forEach { (id, key) -> cache.put(key, translations.getValue(id)) }
-			hits.putAll(translations)
+		for ((id, future) in awaited) {
+			hits[id] = awaitTranslation(future)
 		}
+
 		return TranslationResponse(request.messages.map { TranslationMessage(it.id, hits.getValue(it.id)) })
+	}
+
+	private fun awaitTranslation(future: CompletableFuture<String>): String = try {
+		future.get()
+	} catch (_: InterruptedException) {
+		Thread.currentThread().interrupt()
+		throw badGateway()
+	} catch (ex: ExecutionException) {
+		throw (ex.cause as? ResponseStatusException) ?: badGateway()
+	} catch (_: CancellationException) {
+		throw badGateway()
 	}
 
 	private fun parseTranslations(raw: String?, expectedIds: Set<Long>): Map<Long, String> {
