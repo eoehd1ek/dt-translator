@@ -11,8 +11,8 @@ internal sealed class OcrTranslationWorker(ProxyApiClient proxy, LruTranslationC
     Action<string> log, TimeProvider? clock = null)
 {
     private static readonly TimeSpan FailureHold = TimeSpan.FromSeconds(15);
-    private const int MaxBatchLines = 20;
-    private const int MaxBatchCharacters = 1_000;
+    private const int MaxBatchLines = 8;
+    private const int MaxBatchCharacters = 450;
 
     // This channel only wakes the worker. Frames are read at send time, not queued.
     private readonly Channel<bool> _updated = Channel.CreateBounded<bool>(new BoundedChannelOptions(1)
@@ -48,6 +48,8 @@ internal sealed class OcrTranslationWorker(ProxyApiClient proxy, LruTranslationC
                 foreach (var (id, text) in result)
                     cache.Put(sent[id], text);
                 log($"Proxy translated {result.Count} line(s).");
+                if (readLatestFrame()?.Lines.Any(IsEligible) == true)
+                    NotifyFrame();
             }
             catch (ProxyApiException ex)
             {

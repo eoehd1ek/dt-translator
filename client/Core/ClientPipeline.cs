@@ -195,11 +195,15 @@ internal sealed class ClientPipeline(ClientSettings settings, RoomMode room, Pro
                 }
             }
 
-            Volatile.Write(ref _frame, null);
-            if (lastRegion is not null)
+            if (mode.Paused || GetActiveGame() is null)
+                Volatile.Write(ref _frame, null);
+            if (lastRegion is not null && (mode.Paused || GetActiveGame() is null))
                 log("OCR paused: game capture is not available.");
-            lastRegion = null;
-            previousOutput = [];
+            if (mode.Paused || GetActiveGame() is null)
+            {
+                lastRegion = null;
+                previousOutput = [];
+            }
         } while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false));
     }
 

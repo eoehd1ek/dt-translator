@@ -64,13 +64,14 @@ internal sealed class OverlayWindow : Window
         _log = log;
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;
-        AllowsTransparency = false;
+        AllowsTransparency = true;
         Background = Brushes.Transparent;
         Topmost = true;
         ShowActivated = false;
         ShowInTaskbar = false;
         Focusable = false;
         IsHitTestVisible = false;
+        WindowStartupLocation = WindowStartupLocation.Manual;
         Width = 300;
         Height = 200;
 
@@ -121,7 +122,7 @@ internal sealed class OverlayWindow : Window
         var hwnd = new WindowInteropHelper(this).EnsureHandle();
         if (!IsVisible || _position != frame.Viewport)
         {
-            if (!WindowInterop.Position(hwnd, frame.Viewport))
+            if (!WindowInterop.Position(hwnd, frame.Viewport, topmost: true))
             {
                 Hide();
                 _lastRender = null;
@@ -130,7 +131,7 @@ internal sealed class OverlayWindow : Window
             if (!IsVisible)
             {
                 Show();
-                WindowInterop.Position(hwnd, frame.Viewport);
+                WindowInterop.Position(hwnd, frame.Viewport, topmost: true);
             }
             _position = frame.Viewport;
         }
@@ -141,6 +142,11 @@ internal sealed class OverlayWindow : Window
 
         double canvasWidth = frame.Viewport.Width / dpiScale;
         double canvasHeight = frame.Viewport.Height / dpiScale;
+        if (Math.Abs(Width - canvasWidth) > 0.5)
+            Width = canvasWidth;
+        if (Math.Abs(Height - canvasHeight) > 0.5)
+            Height = canvasHeight;
+        WindowInterop.Position(hwnd, frame.Viewport, topmost: true);
         double scale = canvasHeight / 1080.0;
 
         UpdateStatusBadge(frame, preferences, canvasWidth, canvasHeight, scale);
