@@ -1,0 +1,94 @@
+using System.Threading.Channels;
+
+namespace DeadlyTrickTranslator.Translation;
+
+internal sealed record OcrLine(TranslationKey Key, string Text, int CharacterCount);
+
+internal sealed class OcrTranslationWorker(ProxyApiClient proxy, LruTranslationCache cache,
+    string sourceLanguage, string targetLanguage, Action<string> log, TimeProvider? clock = null)
+{
+    private static readonly TimeSpan FailureHold = TimeSpan.FromSeconds(15);
+    private const int MaxBatchLines = 20;
+    private const int MaxBatchCharacters = 1_000;
+
+    // This channel only wakes the worker. Frames are read at send time, not queued.
+    private readonly Channel<bool> _updated = Channel.CreateBounded<bool>(new BoundedChannelOptions(1)
+    {
+        SingleReader = true,
+        SingleWriter = true,
+        FullMode = BoundedChannelFullMode.DropWrite
+    });
+    private readonly TimeProvider _clock = clock ?? TimeProvider.System;
+    private readonly Dictionary<TranslationKey, long> _failedAt = new();
+
+    public void NotifyFrame() => _updated.Writer.TryWrite(true);
+
+    public async Task RunAsync(Func<IReadOnlyList<OcrLine>> readLatestLines, CancellationToken cancellationToken)
+    {
+        await foreach (var _ in _updated.Reader.ReadAllAsync(cancellationToken).ConfigureAwait(false))
+        {
+            foreach (var (key, timestamp) in _failedAt)
+                if (_clock.GetElapsedTime(timestamp) >= FailureHold)
+                    _failedAt.Remove(key);
+
+            if (!readLatestLines().Any(IsEligible))
+                continue;
+
+            var sent = new Dictionary<long, TranslationKey>();
+            try
+            {
+                var result = await proxy.TranslateAsync(previous => SelectRequest(previous, readLatestLines(), sent),
+                    cancellationToken).ConfigureAwait(false);
+                if (result is null)
+                    continue;
+
+                foreach (var (id, text) in result)
+                    cache.Put(sent[id], text);
+                log($"Proxy translated {result.Count} line(s).");
+            }
+            catch (ProxyApiException ex)
+            {
+                var failedAt = _clock.GetTimestamp();
+                foreach (var key in sent.Values)
+                    _failedAt[key] = failedAt;
+                log($"{ex.Message} Holding {sent.Count} OCR key(s) for {FailureHold.TotalSeconds:0}s.");
+            }
+        }
+    }
+
+    private TranslationRequest? SelectRequest(TranslationRequest? previous, IReadOnlyList<OcrLine> lines,
+        Dictionary<long, TranslationKey> sent)
+    {
+        if (previous is not null)
+        {
+            // Retry only original blocks that still appear in the latest frame.
+            var visibleKeys = lines.Select(line => line.Key).ToHashSet();
+            var remaining = previous.Messages.Where(message => visibleKeys.Contains(sent[message.Id])).ToArray();
+            if (remaining.Length == 0)
+                return null;
+            foreach (var message in previous.Messages)
+                if (!visibleKeys.Contains(sent[message.Id]))
+                    sent.Remove(message.Id);
+            return previous with { Messages = remaining };
+        }
+
+        var messages = new List<TranslationMessage>();
+        var selected = new HashSet<TranslationKey>();
+        int characters = 0;
+        foreach (var line in lines)
+        {
+            if (characters + line.CharacterCount > MaxBatchCharacters || !IsEligible(line) || !selected.Add(line.Key))
+                continue;
+            long id = messages.Count + 1;
+            sent.Add(id, line.Key);
+            messages.Add(new TranslationMessage(id, line.Text));
+            characters += line.CharacterCount;
+            if (messages.Count == MaxBatchLines)
+                break;
+        }
+        return messages.Count == 0 ? null : new TranslationRequest("OCR", sourceLanguage, targetLanguage, messages);
+    }
+
+    private bool IsEligible(OcrLine line) => (!_failedAt.TryGetValue(line.Key, out var timestamp)
+        || _clock.GetElapsedTime(timestamp) >= FailureHold) && !cache.TryGet(line.Key, out _);
+}

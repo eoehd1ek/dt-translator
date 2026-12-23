@@ -1,0 +1,21 @@
+<Project>
+  <PropertyGroup>
+    <OcrModelDirectory>$(BaseIntermediateOutputPath)rapidocr-4.2.0</OcrModelDirectory>
+    <OcrModelSource>https://raw.githubusercontent.com/BobLd/RapidOcrNet/7b5c432e4262470b6d81bf1710c3bd52fc438566/RapidOcrNet/models/v6</OcrModelSource>
+  </PropertyGroup>
+
+  <!-- NuGet bundles the v5 Latin models and classifier, not the v6 Chinese/Japanese recognizer. -->
+  <ItemGroup>
+    <OcrModel Include="PP-OCRv6_det_small.onnx" FileHash="090f04abcd9d9a7498bc4ebf677e4cb9bdce1fe4197ddb7e529f1ef44e1ff94f" />
+    <OcrModel Include="PP-OCRv6_rec_small.onnx" FileHash="6f327246b50388f3c176ae304bd95767ea6dc0c9ae92153ef8cbe210b3c14884" />
+    <OcrModel Include="ppocrv6_dict.txt" FileHash="b5f2bfe2bdd9448429e3e82b51c789775d9b42f2403d082b00662eb77e401c5d" />
+    <None Include="@(OcrModel->'$(OcrModelDirectory)/%(Identity)')"
+          Link="models/v6/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <Target Name="PrepareRapidOcrModels" BeforeTargets="PrepareForBuild" Condition="'$(DesignTimeBuild)' != 'true'">
+    <DownloadFile SourceUrl="$(OcrModelSource)/%(OcrModel.Identity)" DestinationFolder="$(OcrModelDirectory)"
+                  Condition="!Exists('$(OcrModelDirectory)/%(OcrModel.Identity)')" />
+    <VerifyFileHash File="$(OcrModelDirectory)/%(OcrModel.Identity)" Hash="%(OcrModel.FileHash)" Algorithm="SHA256" />
+  </Target>
+</Project>
