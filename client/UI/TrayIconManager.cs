@@ -1,4 +1,5 @@
 using System.Drawing;
+using System.Reflection;
 using DeadlyTrickTranslator.Core;
 using Forms = System.Windows.Forms;
 
@@ -8,6 +9,7 @@ internal sealed class TrayIconManager : IDisposable
 {
     private readonly Icon _icon;
     private readonly Font _headerFont;
+    private readonly string _versionLabel;
     private readonly Forms.NotifyIcon _tray;
     private readonly Forms.ContextMenuStrip _menu = new();
     private readonly Dictionary<TranslationLanguage, Forms.ToolStripMenuItem> _sourceItems = new();
@@ -24,8 +26,11 @@ internal sealed class TrayIconManager : IDisposable
     {
         _icon = LoadAppIcon();
         _headerFont = new Font(_menu.Font, FontStyle.Bold);
+        _versionLabel = LoadVersionLabel();
         _pause.Click += (_, _) => togglePause();
 
+        _menu.Items.Add(MakeHeader($"Deadly Trick Translator ({_versionLabel})"));
+        _menu.Items.Add(new Forms.ToolStripSeparator());
         _menu.Items.Add(MakeHeader("Source (Room)"));
         foreach (var language in TranslationLanguages.All)
         {
@@ -83,7 +88,8 @@ internal sealed class TrayIconManager : IDisposable
             : $"Deadly Trick Translator ({pair})";
     }
 
-    public void Notify(string message, bool warning = false) => _tray.ShowBalloonTip(3_000, "Deadly Trick Translator", message,
+    public void Notify(string message, bool warning = false) => _tray.ShowBalloonTip(3_000,
+        $"Deadly Trick Translator {_versionLabel}", message,
         warning ? Forms.ToolTipIcon.Warning : Forms.ToolTipIcon.Info);
 
     public void Dispose()
@@ -118,5 +124,19 @@ internal sealed class TrayIconManager : IDisposable
         }
 
         return (Icon)SystemIcons.Application.Clone();
+    }
+
+    private static string LoadVersionLabel()
+    {
+        var raw = typeof(TrayIconManager).Assembly
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()
+            ?.InformationalVersion;
+        if (string.IsNullOrWhiteSpace(raw))
+            return "dev";
+        int plus = raw.IndexOf('+');
+        var cleaned = (plus >= 0 ? raw[..plus] : raw).Trim();
+        if (cleaned.Length == 0)
+            return "dev";
+        return char.IsAsciiDigit(cleaned[0]) ? $"v{cleaned}" : cleaned;
     }
 }

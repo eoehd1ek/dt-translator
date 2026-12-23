@@ -1,5 +1,7 @@
 # Deadly Trick Translator
 
+[![Latest Release](https://img.shields.io/github/v/release/eoehd1ek/dt-translator?label=download)](https://github.com/eoehd1ek/dt-translator/releases/latest)
+
 스팀 게임 [데들리 트릭(DeadlyTrick)](https://store.steampowered.com/app/3088400)의 다국어 채팅 플레이를 위한 실시간 양방향 채팅 번역기입니다.
 
 1. 게임 채팅창을 로컬 OCR로 읽어 한국어 투명 오버레이로 실시간 번역합니다.
@@ -56,7 +58,7 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    C1["main(client) / v* 태그"]
+    C1["main(client)<br/>client-v* 태그"]
     C2["Windows Runner<br/>시크릿 주입"]
     C3["dotnet publish<br/>win-x64 / zip"]
     C4["GitHub Releases<br/>자동 업로드"]

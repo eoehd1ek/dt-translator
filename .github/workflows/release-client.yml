@@ -8,7 +8,7 @@ on:
       - "client/**"
       - ".github/workflows/release-client.yml"
     tags:
-      - "v*"
+      - "client-v*"
   workflow_dispatch:
 
 concurrency:
@@ -87,6 +87,45 @@ jobs:
           $json = $settings | ConvertTo-Json -Depth 10
           [System.IO.File]::WriteAllText($settingsPath, $json + "`n", [System.Text.UTF8Encoding]::new($false))
 
+      - name: Resolve client release version
+        id: version
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+
+          if ($env:GITHUB_REF -like "refs/tags/client-v*") {
+            $releaseTag = $env:GITHUB_REF_NAME
+            $rawVersion = $releaseTag.Substring("client-v".Length)
+            if ($rawVersion -notmatch '^(\d+\.\d+\.\d+)(-[0-9A-Za-z.-]+)?$') {
+              throw "Invalid client tag format: $releaseTag (expected client-vX.Y.Z or client-vX.Y.Z-prerelease)"
+            }
+
+            $numericVersion = $Matches[1]
+            $isPrerelease = if ($Matches[2]) { "true" } else { "false" }
+            $packageVersion = $rawVersion
+            $assemblyVersion = "$numericVersion.0"
+            $infoVersion = "v$rawVersion"
+            $releaseName = "Deadly Trick Translator v$rawVersion"
+            $zipName = "DeadlyTrickTranslator-v$rawVersion-win-x64.zip"
+          } else {
+            $shortSha = $env:GITHUB_SHA.Substring(0, 7)
+            $releaseTag = "client-latest"
+            $isPrerelease = "true"
+            $packageVersion = "0.0.0-dev.$shortSha"
+            $assemblyVersion = "0.0.0.0"
+            $infoVersion = "dev-$shortSha"
+            $releaseName = "Deadly Trick Translator (Latest Build)"
+            $zipName = "DeadlyTrickTranslator-win-x64.zip"
+          }
+
+          "release_tag=$releaseTag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "release_name=$releaseName" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "is_prerelease=$isPrerelease" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "zip_name=$zipName" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "package_version=$packageVersion" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "assembly_version=$assemblyVersion" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "info_version=$infoVersion" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
       - name: Publish self-contained win-x64 client
         shell: pwsh
         run: |
@@ -97,6 +136,11 @@ jobs:
             --self-contained true `
             -p:DebugType=None `
             -p:DebugSymbols=false `
+            -p:Version=${{ steps.version.outputs.package_version }} `
+            -p:AssemblyVersion=${{ steps.version.outputs.assembly_version }} `
+            -p:FileVersion=${{ steps.version.outputs.assembly_version }} `
+            -p:InformationalVersion=${{ steps.version.outputs.info_version }} `
+            -p:IncludeSourceRevisionInInformationalVersion=false `
             -o publish/DeadlyTrickTranslator
 
       - name: Verify published files and create zip archive
@@ -123,33 +167,18 @@ jobs:
             }
           }
 
-          if ($env:GITHUB_REF -like "refs/tags/v*") {
-            $releaseTag = $env:GITHUB_REF_NAME
-            $releaseName = "Deadly Trick Translator $releaseTag"
-            $isPrerelease = "false"
-            $zipName = "DeadlyTrickTranslator-$releaseTag-win-x64.zip"
-          } else {
-            $releaseTag = "client-latest"
-            $releaseName = "Deadly Trick Translator (Latest Build)"
-            $isPrerelease = "true"
-            $zipName = "DeadlyTrickTranslator-win-x64.zip"
-          }
-
           New-Item -ItemType Directory -Path "dist" -Force | Out-Null
-          $zipPath = Join-Path "dist" $zipName
+          $zipPath = Join-Path "dist" "${{ steps.version.outputs.zip_name }}"
           Compress-Archive -Path $publishDir -DestinationPath $zipPath -Force
 
-          "release_tag=$releaseTag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          "release_name=$releaseName" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          "is_prerelease=$isPrerelease" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           "zip_path=$zipPath" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
       - name: Upload zip to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ steps.package.outputs.release_tag }}
-          name: ${{ steps.package.outputs.release_name }}
+          tag_name: ${{ steps.version.outputs.release_tag }}
+          name: ${{ steps.version.outputs.release_name }}
           target_commitish: ${{ github.sha }}
-          prerelease: ${{ steps.package.outputs.is_prerelease }}
+          prerelease: ${{ steps.version.outputs.is_prerelease }}
           generate_release_notes: true
           files: ${{ steps.package.outputs.zip_path }}
