@@ -39,10 +39,12 @@ jobs:
           restore-keys: |
             nuget-win-x64-
 
-      - name: Cache RapidOCR v6 models
+      - name: Cache RapidOCR models
         uses: actions/cache@v4
         with:
-          path: client/obj/rapidocr-4.2.0
+          path: |
+            client/obj/rapidocr-4.2.0
+            client/obj/rapidocr-v5-korean
           key: rapidocr-models-${{ hashFiles('client/Ocr/Models.targets') }}
 
       - name: Inject SERVER_URL and APP_TOKEN into appsettings.json
@@ -107,6 +109,8 @@ jobs:
           $requiredFiles = @(
             "DeadlyTrickTranslator.exe",
             "appsettings.json",
+            "models/v5/korean_PP-OCRv5_rec_mobile_infer.onnx",
+            "models/v5/ppocrv5_korean_dict.txt",
             "models/v6/PP-OCRv6_det_small.onnx",
             "models/v6/PP-OCRv6_rec_small.onnx",
             "models/v6/ppocrv6_dict.txt"

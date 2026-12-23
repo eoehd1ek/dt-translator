@@ -113,8 +113,12 @@ jobs:
           printf '%s\n' "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_ACTOR" --password-stdin
 
           # Keep runtime secrets untouched and record only the deployed SERVER_IMAGE for manual compose runs.
-          awk '!/^SERVER_IMAGE=/ { print }' .env > .env.tmp
-          printf 'SERVER_IMAGE=%s\n' "$SERVER_IMAGE" >> .env.tmp
+          (
+            umask 077
+            rm -f .env.tmp
+            awk '!/^SERVER_IMAGE=/ { print }' .env > .env.tmp
+            printf 'SERVER_IMAGE=%s\n' "$SERVER_IMAGE" >> .env.tmp
+          )
           chmod 600 .env.tmp
           mv .env.tmp .env
 
@@ -123,4 +127,4 @@ jobs:
           docker compose up -d --no-build --remove-orphans
           docker compose exec -T nginx nginx -t
           docker compose exec -T nginx nginx -s reload
-          docker image prune -f
+          docker image prune -af --filter "until=72h"
