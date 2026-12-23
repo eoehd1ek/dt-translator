@@ -1,4 +1,6 @@
 test_image/**
+infra/certs/*.pem
+infra/certs/*.key
 
 
 # Created by https://www.toptal.com/developers/gitignore/api/windows,macos,csharp,java,kotlin,visualstudio,visualstudiocode,intellij+all,dotenv,gradle,dotnetcore

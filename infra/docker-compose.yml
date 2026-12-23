@@ -1,0 +1,52 @@
+services:
+  server:
+    image: ${SERVER_IMAGE:?SERVER_IMAGE is required (e.g. ghcr.io/owner/dt-translator-server:latest)}
+    container_name: dt-server
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      SERVER_PORT: "8080"
+      # Fixed internal IP of the nginx container on dt-internal; matches TranslationProtection.kt
+      TRUSTED_PROXY_IPS: "172.28.0.2"
+      TZ: "Asia/Seoul"
+      JAVA_TOOL_OPTIONS: "${JAVA_TOOL_OPTIONS:--XX:MaxRAMPercentage=75.0}"
+    expose:
+      - "8080"
+    networks:
+      dt-internal:
+        ipv4_address: 172.28.0.3
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: dt-nginx
+    restart: unless-stopped
+    depends_on:
+      - server
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./certs/origin.pem:/etc/nginx/certs/origin.pem:ro
+      - ./certs/origin.key:/etc/nginx/certs/origin.key:ro
+    networks:
+      dt-internal:
+        ipv4_address: 172.28.0.2
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+networks:
+  dt-internal:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24

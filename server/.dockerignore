@@ -1,0 +1,10 @@
+.env
+.env.*
+.gradle/
+.kotlin/
+.idea/
+build/
+out/
+*.log
+*.hprof
+HELP.md
