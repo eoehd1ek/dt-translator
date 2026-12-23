@@ -149,7 +149,7 @@ chmod 600 ~/dt-translator/infra/.env
 | --- | --- |
 | Client (`/client`) | C# WPF (.NET 10, Windows `win-x64` self-contained), RapidOcrNet (PP-OCRv6 ONNX) |
 | Server (`/server`) | Kotlin, Java 25 (Virtual Threads), Spring Boot 4.x, Spring AI (OpenAI), Caffeine Cache |
-| Infra (`/infra`) | Docker Compose, Nginx 1.27 Alpine, Cloudflare Proxy + Origin Certificate |
+| Infra (`/infra`) | Docker Compose, Nginx (`nginx:latest`), Cloudflare Proxy + Origin Certificate |
 | CI/CD (`/.github/workflows`) | GitHub Actions, GHCR, OCI ARM64 Self-hosted Runner |
 
 - 무설정 실행: 별도 채팅 영역 지정 없이 게임과 프로그램만 실행하면 16:9 뷰포트 기준으로 채팅창을 자동 추적합니다.

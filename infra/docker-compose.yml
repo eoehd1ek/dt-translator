@@ -23,7 +23,7 @@ services:
         max-file: "5"
 
   nginx:
-    image: nginx:1.27-alpine
+    image: nginx:latest
     container_name: dt-nginx
     restart: unless-stopped
     depends_on:

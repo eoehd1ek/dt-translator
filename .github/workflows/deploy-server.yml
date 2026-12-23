@@ -119,7 +119,7 @@ jobs:
           mv .env.tmp .env
 
           export SERVER_IMAGE
-          docker compose pull server
+          docker compose pull
           docker compose up -d --no-build --remove-orphans
           docker compose exec -T nginx nginx -t
           docker compose exec -T nginx nginx -s reload
