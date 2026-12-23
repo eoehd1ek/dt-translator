@@ -1,12 +1,28 @@
 ﻿using System.Windows;
+using System.Windows.Threading;
 using DeadlyTrickTranslator.Core;
+using DeadlyTrickTranslator.Translation;
+using DeadlyTrickTranslator.UI;
 
 namespace DeadlyTrickTranslator;
 
 public partial class App : Application
 {
     private readonly CancellationTokenSource _shutdown = new();
-    private Task? _pipeline;
+    private readonly List<Task<string>> _pendingInputs = [];
+    private Task? _pipelineTask;
+    private ClientPipeline? _pipeline;
+    private ProxyApiClient? _proxy;
+    private InputTranslator? _inputTranslator;
+    private UserPreferencesStore? _preferencesStore;
+    private UserPreferences _preferences = new();
+    private TrayIconManager? _tray;
+    private OverlayWindow? _overlay;
+    private GameHotKey? _hotKey;
+    private InputPopupWindow? _popup;
+    private DispatcherTimer? _uiTimer;
+    private bool _paused;
+    private bool _exiting;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -17,8 +33,28 @@ public partial class App : Application
             if (settings.EnableConsoleLogging)
                 ClientLog.EnableConsole();
 
-            var pipeline = new ClientPipeline(settings, ClientLog.Write);
-            _pipeline = Task.Run(async () =>
+            _preferencesStore = new UserPreferencesStore(ClientLog.Write);
+            _preferences = _preferencesStore.Load();
+            if (!string.IsNullOrWhiteSpace(settings.AppToken))
+                _proxy = new ProxyApiClient(settings.ServerUrl, settings.AppToken, ClientLog.Write);
+            else
+                ClientLog.Write("AppToken is not configured; running local OCR only.");
+
+            var cache = new LruTranslationCache();
+            var pipeline = _pipeline = new ClientPipeline(settings, _preferences.Room, _proxy, cache, ClientLog.Write);
+            _inputTranslator = new InputTranslator(_proxy, cache);
+            _overlay = new OverlayWindow();
+            _tray = new TrayIconManager(ChangeRoom, TogglePause, ChangeFont, () => Shutdown());
+            _tray.Update(_preferences, _paused);
+            _tray.Notify($"In DeadlyTrick, press {GameHotKey.DisplayName}."
+                + (_proxy is null ? " Translation server is not configured." : ""));
+            _hotKey = new GameHotKey(OpenInput, (key, error) =>
+            {
+                ClientLog.Write($"{key} registration failed: Win32 error {error}.");
+                _tray.Notify($"Could not register {key}. The other shortcuts may still work.", warning: true);
+            });
+
+            _pipelineTask = Task.Run(async () =>
             {
                 try
                 {
@@ -33,6 +69,9 @@ public partial class App : Application
                     _ = Dispatcher.InvokeAsync(() => ShowStartupError(ex.Message));
                 }
             });
+            _uiTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(100) };
+            _uiTimer.Tick += (_, _) => RefreshUi();
+            _uiTimer.Start();
         }
         catch (Exception ex)
         {
@@ -40,10 +79,104 @@ public partial class App : Application
         }
     }
 
+    private void RefreshUi()
+    {
+        if (_exiting)
+            return;
+        var game = _pipeline!.GetActiveGame();
+        bool enabled = !_paused && _popup is null;
+        _hotKey!.SetEnabled(enabled && game is not null);
+        _overlay!.Render(enabled ? _pipeline.ReadOverlay(game) : null, _preferences);
+    }
+
+    private void OpenInput()
+    {
+        if (_exiting || _paused || _popup is not null || _pipeline!.GetActiveGame() is not { } game)
+            return;
+
+        var room = _preferences.Room;
+        var popup = new InputPopupWindow(room,
+            (text, token) => TranslateInput(text, room, token), Clipboard.SetText, ClientLog.Write);
+        _popup = popup;
+        popup.Closed += (_, _) =>
+        {
+            _popup = null;
+            // Re-evaluate once Windows has finished restoring foreground focus after close.
+            if (!_exiting)
+                _ = Dispatcher.InvokeAsync(RefreshUi, DispatcherPriority.Background);
+        };
+        RefreshUi();
+        popup.Open(game);
+    }
+
+    private Task<string> TranslateInput(string text, RoomMode room, CancellationToken popupCancellation)
+    {
+        _pendingInputs.RemoveAll(task => task.IsCompleted);
+        var operation = TranslateAsync();
+        _pendingInputs.Add(operation);
+        return operation;
+
+        async Task<string> TranslateAsync()
+        {
+            using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(popupCancellation, _shutdown.Token);
+            return await _inputTranslator!.TranslateAsync(text, room.GetCode(), lifetime.Token).ConfigureAwait(false);
+        }
+    }
+
+    private void ChangeRoom(RoomMode room)
+    {
+        if (room == _preferences.Room)
+            return;
+        _preferences = _preferences with { Room = room };
+        _pipeline!.SetMode(room, _paused);
+        _popup?.Close();
+        SavePreferences();
+        RefreshUi();
+    }
+
+    private void ChangeFont(double size)
+    {
+        _preferences = _preferences with { OverlayFontSize = size };
+        SavePreferences();
+        RefreshUi();
+    }
+
+    private void SavePreferences()
+    {
+        if (!_preferencesStore!.Save(_preferences))
+            _tray!.Notify("Could not save settings. Changes apply for this session only.", warning: true);
+        _tray!.Update(_preferences, _paused);
+    }
+
+    private void TogglePause()
+    {
+        _paused = !_paused;
+        _pipeline!.SetMode(_preferences.Room, _paused);
+        if (_paused)
+            _popup?.Close();
+        _tray!.Update(_preferences, _paused);
+        RefreshUi();
+    }
+
     protected override void OnExit(ExitEventArgs e)
     {
+        _exiting = true;
+        _uiTimer?.Stop();
+        _hotKey?.Dispose();
+        _tray?.Dispose();
         _shutdown.Cancel();
-        _pipeline?.GetAwaiter().GetResult();
+        _pipelineTask?.GetAwaiter().GetResult();
+        try
+        {
+            // These transport tasks never resume on the UI thread. Drain them before disposing the shared proxy.
+            Task.WhenAll(_pendingInputs).GetAwaiter().GetResult();
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) when (ex is ProxyApiException or ArgumentException)
+        {
+            ClientLog.Write($"Input stopped on exit: {ex.Message}");
+        }
+        _proxy?.Dispose();
         _shutdown.Dispose();
         base.OnExit(e);
     }

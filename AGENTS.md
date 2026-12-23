@@ -44,7 +44,7 @@ OCR 반투명 배경 노이즈 방어 및 캐시 히트율 향상을 위해 클�
 - **필수 설정:** `app.manifest`에 `PerMonitorV2` DPI 인식 활성화. 전역 단축키는 백신 오탐 방지를 위해 Win32 `RegisterHotKey`만 사용(`SetWindowsHookEx` 금지).
 - **State Machine & Polling Intervals:**
   - `WaitingForGame`: **3초 주기**로 `DeadlyTrick` 프로세스/창 감지. 오버레이 숨김 및 OCR 대기.
-  - `GameRunning`: **0.8초 주기**로 `GetClientRect` + `ClientToScreen` 게임 렌더링 영역 추적(중앙 16:9 뷰포트 기준 채팅창 `NormalizedRect` 캡처 및 가로 550px 리사이징), 로컬 OCR(`RapidOcrNet`) 실행 및 캐시 히트 오버레이 즉시 갱신.
+  - `GameRunning`: **0.8초 주기**로 `GetClientRect` + `ClientToScreen` 게임 렌더링 영역 추적(중앙 16:9 뷰포트 기준 채팅창 `NormalizedRect` 캡처: 기본 왼쪽 30%, 세로 전체; 가로 550px 리사이징), 로컬 OCR(`RapidOcrNet`) 실행 및 캐시 히트 오버레이 즉시 갱신.
 - **OCR Cache (2,000개), API Throttling & `502` Retry:**
   - 섹션 2의 정규화 규칙을 Key(`(targetLanguage, normalizedText)`)로 사용하는 로컬 LRU 캐시(**최대 2,000개**) 운영.
   - **OCR API 스로틀링 및 직렬화:** 로컬 OCR은 0.8초마다 돌되, 서버 OCR 번역 호출은 단일 in-flight 잠금(`SemaphoreSlim(1, 1)`)으로 중복 동시 전송을 막고 요청 간 **최소 2.2초 간격**을 유지한다(마지막 호출 후 2.2초가 지났으면 즉시 전송, 미경과 시 대기 후 현재 화면의 미스 블록을 한 번의 배치로 묶어 전송).
@@ -54,7 +54,7 @@ OCR 반투명 배경 노이즈 방어 및 캐시 히트율 향상을 위해 클�
 - **Modules (`Core/`, `Capture/`, `Ocr/`, `Translation/`, `UI/` 분리):**
   - `TrayIconManager`: 시스템 트레이 아이콘, 실행 알림, 우클릭 메뉴(중국방 `CN↔KO` / 일본방 `JP↔KO` 전환, 일시정지, 종료).
   - `OverlayWindow`: 투명 + Topmost + 클릭 통과(`WS_EX_TRANSPARENT`) 번역 출력 창.
-  - `InputPopupWindow`: `Alt+Enter`로 열리는 한 줄 역번역 입력창. 한국어 입력 후 Enter 시 현재 방 타겟 언어로 번역 요청 → 성공 시 클립보드 자동 복사 후 닫힘(`Esc` 취소).
+  - `InputPopupWindow`: 게임이 전면에 있을 때 `Insert`, `Home`, `Page Up` 중 하나로 열리는 한 줄 역번역 입력창. 한국어 입력 후 Enter 시 현재 방 타겟 언어로 번역 요청 → 성공 시 클립보드 자동 복사 후 닫힘(`Esc` 취소).
   - 설정 분리: 빌드 시 주입되는 기본값(`ServerUrl`, `AppToken`, 기본 ROI 비율)은 `appsettings.json`, 사용자 개인 설정(방 모드, 폰트 크기 등)은 `%LocalAppData%\DeadlyTrickTranslator\config.json`에 저장.
 
 ## 5. Infra & CI/CD (`/infra`, `/.github/workflows`)

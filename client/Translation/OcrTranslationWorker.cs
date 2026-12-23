@@ -3,9 +3,10 @@ using System.Threading.Channels;
 namespace DeadlyTrickTranslator.Translation;
 
 internal sealed record OcrLine(TranslationKey Key, string Text, int CharacterCount);
+internal sealed record OcrBatchFrame(string SourceLanguage, IReadOnlyList<OcrLine> Lines);
 
 internal sealed class OcrTranslationWorker(ProxyApiClient proxy, LruTranslationCache cache,
-    string sourceLanguage, string targetLanguage, Action<string> log, TimeProvider? clock = null)
+    Action<string> log, TimeProvider? clock = null)
 {
     private static readonly TimeSpan FailureHold = TimeSpan.FromSeconds(15);
     private const int MaxBatchLines = 20;
@@ -23,7 +24,7 @@ internal sealed class OcrTranslationWorker(ProxyApiClient proxy, LruTranslationC
 
     public void NotifyFrame() => _updated.Writer.TryWrite(true);
 
-    public async Task RunAsync(Func<IReadOnlyList<OcrLine>> readLatestLines, CancellationToken cancellationToken)
+    public async Task RunAsync(Func<OcrBatchFrame?> readLatestFrame, CancellationToken cancellationToken)
     {
         await foreach (var _ in _updated.Reader.ReadAllAsync(cancellationToken).ConfigureAwait(false))
         {
@@ -31,13 +32,13 @@ internal sealed class OcrTranslationWorker(ProxyApiClient proxy, LruTranslationC
                 if (_clock.GetElapsedTime(timestamp) >= FailureHold)
                     _failedAt.Remove(key);
 
-            if (!readLatestLines().Any(IsEligible))
+            if (readLatestFrame()?.Lines.Any(IsEligible) != true)
                 continue;
 
             var sent = new Dictionary<long, TranslationKey>();
             try
             {
-                var result = await proxy.TranslateAsync(previous => SelectRequest(previous, readLatestLines(), sent),
+                var result = await proxy.TranslateAsync(previous => SelectRequest(previous, readLatestFrame(), sent),
                     cancellationToken).ConfigureAwait(false);
                 if (result is null)
                     continue;
@@ -56,13 +57,18 @@ internal sealed class OcrTranslationWorker(ProxyApiClient proxy, LruTranslationC
         }
     }
 
-    private TranslationRequest? SelectRequest(TranslationRequest? previous, IReadOnlyList<OcrLine> lines,
+    private TranslationRequest? SelectRequest(TranslationRequest? previous, OcrBatchFrame? frame,
         Dictionary<long, TranslationKey> sent)
     {
+        if (frame is null)
+            return null;
+
         if (previous is not null)
         {
             // Retry only original blocks that still appear in the latest frame.
-            var visibleKeys = lines.Select(line => line.Key).ToHashSet();
+            if (previous.Source != frame.SourceLanguage)
+                return null;
+            var visibleKeys = frame.Lines.Select(line => line.Key).ToHashSet();
             var remaining = previous.Messages.Where(message => visibleKeys.Contains(sent[message.Id])).ToArray();
             if (remaining.Length == 0)
                 return null;
@@ -75,7 +81,7 @@ internal sealed class OcrTranslationWorker(ProxyApiClient proxy, LruTranslationC
         var messages = new List<TranslationMessage>();
         var selected = new HashSet<TranslationKey>();
         int characters = 0;
-        foreach (var line in lines)
+        foreach (var line in frame.Lines)
         {
             if (characters + line.CharacterCount > MaxBatchCharacters || !IsEligible(line) || !selected.Add(line.Key))
                 continue;
@@ -86,7 +92,7 @@ internal sealed class OcrTranslationWorker(ProxyApiClient proxy, LruTranslationC
             if (messages.Count == MaxBatchLines)
                 break;
         }
-        return messages.Count == 0 ? null : new TranslationRequest("OCR", sourceLanguage, targetLanguage, messages);
+        return messages.Count == 0 ? null : new TranslationRequest("OCR", frame.SourceLanguage, "ko", messages);
     }
 
     private bool IsEligible(OcrLine line) => (!_failedAt.TryGetValue(line.Key, out var timestamp)
