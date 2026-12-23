@@ -13,6 +13,49 @@
 
 [Releases 페이지](https://github.com/eoehd1ek/dt-translator/releases)에서 최신 zip 파일을 내려받아 압축을 해제한 뒤 `DeadlyTrickTranslator.exe`를 실행합니다.
 
+### 최초 실행 시 Windows SmartScreen 안내
+
+코드 서명 인증서가 없는 개인 오픈소스 배포 파일이라 첫 실행 시 Windows의 평판 기반 보호(SmartScreen)가 작동할 수 있습니다.  
+경고 창에서 `추가 정보`를 누르면 `실행` 버튼이 나타나며, 첫 실행 이후에는 다시 등장하지 않습니다.
+
+| 1. `추가 정보` 클릭 | 2. `실행` 클릭 |
+| :---: | :---: |
+| <img src="image/ms-defender1.png" alt="Windows SmartScreen 추가 정보" width="500" /> | <img src="image/ms-defender2.png" alt="Windows SmartScreen 실행 버튼" width="500" /> |
+
+---
+
+## 사용 방법
+
+### 1. 트레이 메뉴
+
+윈도우 트레이 아이콘을 우클릭하여 번역 대상을 변경하거나 번역을 비활성화·종료할 수 있습니다.
+
+<img src="image/tray-preview.png" alt="트레이 메뉴" width="420" />
+
+### 2. 실시간 채팅 번역
+
+기본적으로 번역이 활성화 상태입니다.
+
+> ## [!CAUTION]
+>
+> ## 🚨 사용할 필요가 없다면 <kbd>F2</kbd> 단축키를 눌러 번역을 비활성화/활성화해 주세요
+
+![실시간 채팅 번역](image/overlay-preview.png)
+
+### 3. 채팅 입력 번역
+
+`Insert`, `Home`, `Page Up` 키를 누르면 번역 창이 나타납니다.  
+채팅에 칠 내용을 입력하고 `Enter`를 누르면 번역된 내용이 클립보드에 복사됩니다.  
+`Esc`를 눌러 창을 닫을 수 있습니다.
+
+![채팅 입력 번역](image/usage-preview.png)
+
+> ## [!WARNING]
+>
+> ## AI 번역 API 비용은 개발자가 개인 사비로 감당합니다
+>
+> ## 어느 날 요금 폭탄을 맞아 번역기가 멈추지 않도록 악용은 자제해 주세요... <img src="https://cdn.discordapp.com/emojis/1295304147456753719.png" alt="덜덜떠는 설" width="96" align="absmiddle" />
+
 ---
 
 ## 인프라 및 저장소 가이드
@@ -73,12 +116,14 @@ flowchart TD
 `Settings → Secrets and variables → Actions`에 아래 항목을 등록합니다.
 
 #### Repository Secrets (필수 2개)
+
 | 이름 | 용도 | 예시 / 형식 |
 | --- | --- | --- |
 | `SERVER_URL` | 클라이언트 릴리즈 시 `appsettings.json`에 주입할 서버 주소 | `https://dt.eoehd1ek.com` (`https://` 필수) |
 | `APP_TOKEN` | 클라이언트-서버 간 `X-App-Token` 인증 토큰 | 공백 없는 긴 난수 문자열 (OCI `.env`와 동일) |
 
 #### Repository Variables (선택)
+
 | 이름 | 기본값 | 설명 |
 | --- | --- | --- |
 | `OCI_DEPLOY_PATH` | `dt-translator` | OCI 홈 디렉터리 기준 배포 루트 경로 (`$HOME/<OCI_DEPLOY_PATH>/infra`) |
@@ -90,6 +135,7 @@ flowchart TD
 OCI Ubuntu ARM64 인스턴스에 Docker 및 Docker Compose v2가 설치된 상태에서 아래 순서로 준비합니다.
 
 #### ① 배포 디렉터리 구조
+
 워크플로우가 `docker-compose.yml`과 `nginx.conf`를 자동으로 동기화하며, 아래 **3개 비밀/인증 파일**은 OCI 서버에 직접 1회 배치해야 합니다.
 
 ```text
@@ -103,6 +149,7 @@ OCI Ubuntu ARM64 인스턴스에 Docker 및 Docker Compose v2가 설치된 상�
 ```
 
 #### ② `~/dt-translator/infra/.env` 작성 항목
+
 템플릿은 [`infra/.env.example`](infra/.env.example)을 참고하세요.
 
 | 키 | 필수 여부 | 설명 |
@@ -124,6 +171,7 @@ chmod 600 ~/dt-translator/infra/.env
 ```
 
 #### ③ Cloudflare Origin Certificate 배치
+
 1. Cloudflare 대시보드 → `SSL/TLS → Origin Server → Create Certificate`에서 인증서와 개인키를 발급합니다.
 2. OCI 서버의 아래 경로에 저장하고 개인키 권한을 제한합니다.
    - 인증서: `~/dt-translator/infra/certs/origin.pem`
@@ -131,12 +179,16 @@ chmod 600 ~/dt-translator/infra/.env
 3. Cloudflare `SSL/TLS → Overview`에서 암호화 모드를 **Full (strict)**로 설정합니다.
 
 #### ④ Docker 권한 및 Self-hosted Runner 서비스 등록
+
 1. 러너 실행 계정에 `docker` 그룹 권한을 부여합니다.
+
    ```bash
    sudo usermod -aG docker "$USER"
    ```
+
 2. GitHub 리포지토리 `Settings → Actions → Runners → New self-hosted runner`에서 **Linux / ARM64** 선택 후 안내 명령으로 `~/actions-runner`에 설치·구성합니다(기본 라벨 `self-hosted`, `Linux`, `ARM64` 유지).
 3. `systemd` 서비스로 등록하고 시작합니다.
+
    ```bash
    cd ~/actions-runner
    sudo ./svc.sh install "$USER"
