@@ -58,7 +58,7 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    C1["main(client)<br/>client-v* 태그"]
+    C1["client-v* 태그<br/>수동 실행"]
     C2["Windows Runner<br/>시크릿 주입"]
     C3["dotnet publish<br/>win-x64 / zip"]
     C4["GitHub Releases<br/>자동 업로드"]
