@@ -125,6 +125,21 @@ jobs:
           export SERVER_IMAGE
           docker compose pull
           docker compose up -d --no-build --remove-orphans
-          docker compose exec -T nginx nginx -t
-          docker compose exec -T nginx nginx -s reload
+          docker compose exec -T nginx sh -eu -c '
+            i=0
+            while true; do
+              pid=$(cat /run/nginx.pid 2>/dev/null || true)
+              if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+                break
+              fi
+              i=$((i + 1))
+              if [ "$i" -ge 15 ]; then
+                echo "::error::Nginx master process did not become ready within 15s" >&2
+                exit 1
+              fi
+              sleep 1
+            done
+            nginx -t
+            nginx -s reload
+          '
           docker image prune -af --filter "until=72h"
