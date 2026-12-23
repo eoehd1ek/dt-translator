@@ -16,18 +16,22 @@ class SystemPromptsTest {
 			TargetLanguage.ZH_TW to "\uBC88\uCCB4 \uC911\uAD6D\uC5B4",
 			TargetLanguage.JA to "\u301C\u3067\u3059/\u301C\u307E\u3059",
 		)
+		val sharedPrefixes = mutableSetOf<String>()
 		for ((target, rule) in expectedRules) {
 			val prompt = prompts[target]
 			assertSame(prompt, prompts[target])
-			val guidelines = prompt.substringBefore("[characters]")
-			assertTrue("Deadly Trick" in guidelines)
-			assertTrue("Target language: ${target.code}" in guidelines)
-			assertTrue(rule in guidelines)
-			assertEquals(listOf(rule), expectedRules.values.filter { it in guidelines })
-			assertTrue("en: Luna" in prompt.substringAfter("[characters]").substringBefore("[locations]"))
-			assertTrue("en: Computer Room / PC Room" in prompt.substringAfter("[locations]").substringBefore("[terms]"))
-			assertTrue("en: Confirmed White(Hard Clear)" in prompt.substringAfter("[terms]"))
-			assertTrue("note: " in prompt)
+			val prefix = prompt.substringBefore("Target language:")
+			val suffix = prompt.substringAfter("Target language:")
+			sharedPrefixes.add(prefix)
+			assertTrue("Deadly Trick" in prefix.substringBefore("[characters]"))
+			assertTrue("en: Luna" in prefix.substringAfter("[characters]").substringBefore("[locations]"))
+			assertTrue("en: Computer Room / PC Room" in prefix.substringAfter("[locations]").substringBefore("[terms]"))
+			assertTrue("en: Confirmed White(Hard Clear)" in prefix.substringAfter("[terms]"))
+			assertTrue("note: " in prefix)
+			assertTrue(suffix.startsWith(" ${target.code}"))
+			assertTrue(rule in suffix)
+			assertEquals(listOf(rule), expectedRules.values.filter { it in suffix })
 		}
+		assertEquals(1, sharedPrefixes.size)
 	}
 }

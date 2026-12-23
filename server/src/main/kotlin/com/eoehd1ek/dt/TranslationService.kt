@@ -1,6 +1,8 @@
 package com.eoehd1ek.dt
 
 import com.github.benmanes.caffeine.cache.Caffeine
+import com.openai.models.completions.CompletionUsage
+import org.slf4j.LoggerFactory
 import org.springframework.ai.chat.messages.SystemMessage
 import org.springframework.ai.chat.messages.UserMessage
 import org.springframework.ai.chat.model.ChatModel
@@ -33,8 +35,31 @@ fun interface TranslationModel {
 
 @Component
 class OpenAiTranslationModel(private val chatModel: ChatModel) : TranslationModel {
-	override fun translate(systemPrompt: String, userJson: String): String? =
-		chatModel.call(Prompt(SystemMessage(systemPrompt), UserMessage(userJson))).result?.output?.text
+	private val log = LoggerFactory.getLogger(javaClass)
+
+	override fun translate(systemPrompt: String, userJson: String): String? {
+		val response = chatModel.call(Prompt(SystemMessage(systemPrompt), UserMessage(userJson)))
+		val usage = response.metadata.usage
+		if (usage.totalTokens > 0) {
+			val nativeUsage = usage.nativeUsage as? CompletionUsage
+			val cached = usage.cacheReadInputTokens
+				?: nativeUsage?.promptTokensDetails()?.flatMap { it.cachedTokens() }?.orElse(null)
+				?: 0L
+			val reasoning = nativeUsage?.completionTokensDetails()?.flatMap { it.reasoningTokens() }?.orElse(null)
+				?: 0L
+			val finishReason = response.result?.metadata?.finishReason ?: "unknown"
+			log.info(
+				"OpenAI usage: prompt={} (cached={}), completion={} (reasoning={}), total={}, finish={}",
+				usage.promptTokens,
+				cached,
+				usage.completionTokens,
+				reasoning,
+				usage.totalTokens,
+				finishReason,
+			)
+		}
+		return response.result?.output?.text
+	}
 }
 
 @Service

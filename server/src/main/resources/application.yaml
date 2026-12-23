@@ -19,7 +19,11 @@ spring:
       api-key: ${OPENAI_API_KEY}
       chat:
         model: ${OPENAI_MODEL}
+        reasoning-effort: none
+        verbosity: low
+        prompt-cache-key: dt-glossary-v1
         max-completion-tokens: 700
+        store: false
       timeout: 10s
       max-retries: 0
 
