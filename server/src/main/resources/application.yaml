@@ -1,3 +1,31 @@
 spring:
   application:
     name: dt
+  threads:
+    virtual:
+      enabled: true
+  jackson:
+    datatype:
+      enum:
+        fail-on-numbers-for-enums: true
+    deserialization:
+      accept-float-as-int: false
+      fail-on-null-for-primitives: true
+      fail-on-trailing-tokens: true
+  ai:
+    openai:
+      api-key: ${OPENAI_API_KEY}
+      chat:
+        options:
+          model: ${OPENAI_MODEL}
+          max-tokens: 700
+          timeout: 10s
+          max-retries: 0
+
+server:
+  forward-headers-strategy: none
+
+translation:
+  app-token: ${APP_TOKEN}
+  # Exact IPs of trusted reverse proxies, comma-separated. Empty trusts only the socket peer.
+  trusted-proxy-ips: ${TRUSTED_PROXY_IPS:}
