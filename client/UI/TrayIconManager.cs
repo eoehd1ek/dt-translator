@@ -22,7 +22,7 @@ internal sealed class TrayIconManager : IDisposable
         Action<double> changeFont,
         Action exit)
     {
-        _icon = (Icon)SystemIcons.Application.Clone();
+        _icon = LoadAppIcon();
         _headerFont = new Font(_menu.Font, FontStyle.Bold);
         _pause.Click += (_, _) => togglePause();
 
@@ -93,5 +93,30 @@ internal sealed class TrayIconManager : IDisposable
         _menu.Dispose();
         _headerFont.Dispose();
         _icon.Dispose();
+    }
+
+    private static Icon LoadAppIcon()
+    {
+        try
+        {
+            var resource = System.Windows.Application.GetResourceStream(new Uri("pack://application:,,,/Assets/app.ico"));
+            if (resource is not null)
+            {
+                using var stream = resource.Stream;
+                return new Icon(stream, Forms.SystemInformation.SmallIconSize);
+            }
+        }
+        catch (Exception)
+        {
+            // Fall through to executable icon or default system icon.
+        }
+
+        if (Environment.ProcessPath is { Length: > 0 } exePath
+            && Icon.ExtractAssociatedIcon(exePath) is { } exeIcon)
+        {
+            return exeIcon;
+        }
+
+        return (Icon)SystemIcons.Application.Clone();
     }
 }
