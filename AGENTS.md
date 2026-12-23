@@ -32,7 +32,7 @@ OCR 반투명 배경 노이즈 방어 및 캐시 히트율 향상을 위해 클�
   - LLM 파싱 및 **`502 Bad Gateway` 규칙:**
     - Structured Outputs(`BeanOutputConverter`) 없이 User Prompt에 미스된 메시지 JSON 배열만 전달하고 응답 문자열(코드블록 펜스 제거 방어 포함)을 Jackson `ObjectMapper`로 파싱한다.
     - OpenAI API 호출 실패(타임아웃/5xx 등), JSON 파싱 실패(`JsonProcessingException`), 또는 요청한 미스 항목의 `id`가 응답에서 누락되거나 `text`가 비어 있는 경우 **이번 LLM 응답을 캐시에 저장하지 않고 즉시 `502 Bad Gateway`를 반환**한다.
-  - OpenAI 옵션: 모델명은 환경변수 `OPENAI_MODEL`로 받고 `max_tokens: 700`으로 제한.
+  - OpenAI 옵션: 모델명은 환경변수 `OPENAI_MODEL`로 받고 `max_completion_tokens: 700`으로 제한.
 - **Protection & Rate Limits:**
   - DTO Validation (`400 Bad Request`): `messages` 1~20개, 개별 `text` 최대 200자, 전체 `text` 합산 최대 1,000자.
   - Rate Limit (`429 Too Many Requests`):
