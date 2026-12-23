@@ -5,61 +5,84 @@ namespace DeadlyTrickTranslator.UI;
 
 internal sealed class GameHotKey : IDisposable
 {
-    public const string DisplayName = "Insert, Home, or Page Up";
+    public const string InputDisplayName = "Insert, Home, or Page Up";
+    public const string TogglePauseDisplayName = "F2";
     private const int WmHotKey = 0x0312;
     private const uint ModNoRepeat = 0x4000;
-    private static readonly (int Id, uint Key, string Name)[] Bindings =
+    private static readonly (int Id, uint Key, string Name)[] InputBindings =
         [(1, 0x2D, "Insert"), (2, 0x24, "Home"), (3, 0x21, "Page Up")];
+    private static readonly (int Id, uint Key, string Name)[] TogglePauseBindings =
+        [(4, 0x71, "F2")];
     private readonly HwndSource _source;
-    private readonly Action _pressed;
+    private readonly Action _openInput;
+    private readonly Action _togglePause;
     private readonly Action<string, int> _onConflict;
-    private readonly HashSet<int> _registered = [];
-    private bool _enabled;
+    private readonly HashSet<int> _registeredInput = [];
+    private readonly HashSet<int> _registeredTogglePause = [];
+    private bool _inputEnabled;
+    private bool _togglePauseEnabled;
 
-    public GameHotKey(Action pressed, Action<string, int> onConflict)
+    public GameHotKey(Action openInput, Action togglePause, Action<string, int> onConflict)
     {
-        _pressed = pressed;
+        _openInput = openInput;
+        _togglePause = togglePause;
         _onConflict = onConflict;
         _source = new HwndSource(new HwndSourceParameters("DeadlyTrickTranslator.HotKey") { ParentWindow = new nint(-3) });
         _source.AddHook(HandleMessage);
     }
 
-    public void SetEnabled(bool enabled)
+    public void SetEnabled(bool inputEnabled, bool togglePauseEnabled)
     {
-        if (enabled == _enabled)
+        UpdateGroup(ref _inputEnabled, inputEnabled, InputBindings, _registeredInput);
+        UpdateGroup(ref _togglePauseEnabled, togglePauseEnabled, TogglePauseBindings, _registeredTogglePause);
+    }
+
+    private void UpdateGroup(ref bool current, bool enabled,
+        (int Id, uint Key, string Name)[] bindings, HashSet<int> registered)
+    {
+        if (enabled == current)
             return;
-        _enabled = enabled;
+        current = enabled;
         if (enabled)
         {
-            foreach (var (id, key, name) in Bindings)
+            foreach (var (id, key, name) in bindings)
             {
                 if (RegisterHotKey(_source.Handle, id, ModNoRepeat, key))
-                    _registered.Add(id);
+                    registered.Add(id);
                 else
                     _onConflict(name, Marshal.GetLastPInvokeError());
             }
         }
         else
         {
-            foreach (var id in _registered)
+            foreach (var id in registered)
                 UnregisterHotKey(_source.Handle, id);
-            _registered.Clear();
+            registered.Clear();
         }
     }
 
     private nint HandleMessage(nint hwnd, int message, nint wParam, nint lParam, ref bool handled)
     {
-        if (message == WmHotKey && _registered.Contains((int)wParam))
+        if (message != WmHotKey)
+            return 0;
+
+        int id = (int)wParam;
+        if (_registeredInput.Contains(id))
         {
             handled = true;
-            _pressed();
+            _openInput();
+        }
+        else if (_registeredTogglePause.Contains(id))
+        {
+            handled = true;
+            _togglePause();
         }
         return 0;
     }
 
     public void Dispose()
     {
-        SetEnabled(false);
+        SetEnabled(inputEnabled: false, togglePauseEnabled: false);
         _source.RemoveHook(HandleMessage);
         _source.Dispose();
     }

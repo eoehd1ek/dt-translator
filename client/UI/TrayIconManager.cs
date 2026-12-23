@@ -14,7 +14,10 @@ internal sealed class TrayIconManager : IDisposable
     private readonly Forms.ContextMenuStrip _menu = new();
     private readonly Dictionary<TranslationLanguage, Forms.ToolStripMenuItem> _sourceItems = new();
     private readonly Dictionary<TranslationLanguage, Forms.ToolStripMenuItem> _targetItems = new();
-    private readonly Forms.ToolStripMenuItem _pause = new("Pause translation");
+    private readonly Forms.ToolStripMenuItem _pause = new("Pause translation")
+    {
+        ShortcutKeyDisplayString = GameHotKey.TogglePauseDisplayName
+    };
     private readonly Forms.ToolStripMenuItem[] _fontItems;
 
     public TrayIconManager(

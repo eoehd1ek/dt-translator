@@ -64,9 +64,9 @@ public partial class App : Application
             _overlay = new OverlayWindow(ClientLog.Write);
             _tray = new TrayIconManager(ChangeSource, ChangeTarget, TogglePause, ChangeFont, () => Shutdown());
             _tray.Update(_preferences, _paused);
-            _tray.Notify($"In DeadlyTrick, press {GameHotKey.DisplayName}."
+            _tray.Notify($"In DeadlyTrick: {GameHotKey.InputDisplayName} to type, {GameHotKey.TogglePauseDisplayName} to pause/resume."
                 + (_proxy is null ? " Translation server is not configured." : ""));
-            _hotKey = new GameHotKey(OpenInput, (key, error) =>
+            _hotKey = new GameHotKey(OpenInput, TogglePause, (key, error) =>
             {
                 ClientLog.Write($"{key} registration failed: Win32 error {error}.");
                 _tray.Notify($"Could not register {key}. The other shortcuts may still work.", warning: true);
@@ -102,7 +102,8 @@ public partial class App : Application
         if (_exiting)
             return;
         var game = _pipeline!.GetActiveGame();
-        _hotKey!.SetEnabled(!_paused && game is not null && _popup?.IsActive != true);
+        bool gameFocused = game is not null && _popup?.IsActive != true;
+        _hotKey!.SetEnabled(inputEnabled: !_paused && gameFocused, togglePauseEnabled: gameFocused);
         _overlay!.Render(_popup is null ? _pipeline.ReadOverlay(game) : null, _preferences);
     }
 
@@ -201,10 +202,13 @@ public partial class App : Application
 
     private void TogglePause()
     {
+        if (_exiting)
+            return;
         _paused = !_paused;
         _pipeline!.SetMode(_preferences.Source, _preferences.Target, _paused);
         if (_paused)
             _popup?.Close();
+        ClientLog.Write(_paused ? "Translation paused." : "Translation resumed.");
         _tray!.Update(_preferences, _paused);
         RefreshUi();
     }
