@@ -1,8 +1,10 @@
 using System.Threading.Channels;
+using DeadlyTrickTranslator.Capture;
+using DeadlyTrickTranslator.Ocr;
 
 namespace DeadlyTrickTranslator.Translation;
 
-internal sealed record OcrLine(TranslationKey Key, string Text, int CharacterCount);
+internal sealed record OcrLine(TranslationKey Key, string Text, int CharacterCount, NormalizedRect Bounds, ChatBlockKind Kind);
 internal sealed record OcrBatchFrame(string SourceLanguage, IReadOnlyList<OcrLine> Lines);
 
 internal sealed class OcrTranslationWorker(ProxyApiClient proxy, LruTranslationCache cache,

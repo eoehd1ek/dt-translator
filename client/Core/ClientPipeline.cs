@@ -10,7 +10,8 @@ using DeadlyTrickTranslator.Translation;
 namespace DeadlyTrickTranslator.Core;
 
 internal sealed record ActiveGame(GameWindow Window, Rectangle ClientBounds);
-internal sealed record OverlayFrame(Rectangle Viewport, Rectangle ChatRegion, string[] Translations, bool ServerConfigured);
+internal sealed record OverlayBlock(NormalizedRect Bounds, string TranslatedText, string? SpeakerText = null);
+internal sealed record OverlayFrame(Rectangle Viewport, OverlayBlock[] Blocks, bool ServerConfigured, bool Paused);
 
 internal sealed class ClientPipeline(ClientSettings settings, RoomMode room, ProxyApiClient? proxy,
     LruTranslationCache cache, Action<string> log)
@@ -38,18 +39,45 @@ internal sealed class ClientPipeline(ClientSettings settings, RoomMode room, Pro
 
     public OverlayFrame? ReadOverlay(ActiveGame? game)
     {
-        var mode = Volatile.Read(ref _mode);
-        if (game is null || mode.Paused)
+        if (game is null)
             return null;
         var viewport = ViewportGeometry.Centered16By9(game.ClientBounds);
         if (viewport.Width <= 0 || viewport.Height <= 0)
             return null;
 
+        var mode = Volatile.Read(ref _mode);
+        if (mode.Paused)
+            return new OverlayFrame(viewport, [], proxy is not null, Paused: true);
+
         var frame = Volatile.Read(ref _frame);
-        string[] translations = frame?.Game == game && ReferenceEquals(frame.Mode, mode)
-            ? frame.Batch.Lines.Select(line => cache.TryGet(line.Key, out var text) ? text : null).OfType<string>().ToArray()
+        OverlayBlock[] blocks = frame?.Game == game && ReferenceEquals(frame.Mode, mode)
+            ? BuildOverlayBlocks(frame.Batch.Lines)
             : [];
-        return new OverlayFrame(viewport, settings.NormalizedRect.ToPixels(viewport), translations, proxy is not null);
+        return new OverlayFrame(viewport, blocks, proxy is not null, Paused: false);
+    }
+
+    private OverlayBlock[] BuildOverlayBlocks(IReadOnlyList<OcrLine> lines)
+    {
+        var blocks = new List<OverlayBlock>(lines.Count);
+        string? pendingSpeaker = null;
+        foreach (var line in lines)
+        {
+            if (line.Kind == ChatBlockKind.Nickname)
+            {
+                pendingSpeaker = cache.TryGet(line.Key, out var translatedNick)
+                    ? translatedNick.Trim()
+                    : line.Text.Trim();
+                continue;
+            }
+
+            if (cache.TryGet(line.Key, out var translatedMsg))
+            {
+                var speaker = string.IsNullOrWhiteSpace(pendingSpeaker) ? null : pendingSpeaker;
+                blocks.Add(new OverlayBlock(line.Bounds, translatedMsg, speaker));
+            }
+            pendingSpeaker = null;
+        }
+        return blocks.ToArray();
     }
 
     public async Task RunAsync(CancellationToken cancellationToken)
@@ -121,7 +149,16 @@ internal sealed class ClientPipeline(ClientSettings settings, RoomMode room, Pro
                     using var image = capture.Capture(game.Window, game.ClientBounds, out var region);
                     if (image is not null)
                     {
-                        var lines = ToOcrLines(engine.ReadLines(image, cancellationToken));
+                        var viewport = ViewportGeometry.Centered16By9(game.ClientBounds);
+                        var actualRoi = viewport.Width > 0 && viewport.Height > 0
+                            ? new NormalizedRect(
+                                (double)(region.Left - viewport.Left) / viewport.Width,
+                                (double)(region.Top - viewport.Top) / viewport.Height,
+                                (double)region.Width / viewport.Width,
+                                (double)region.Height / viewport.Height)
+                            : settings.NormalizedRect;
+                        var grouped = ChatBlockGrouper.Group(engine.ReadLines(image, cancellationToken), actualRoi, MaxLineCharacters);
+                        var lines = ToOcrLines(grouped);
                         if (ReferenceEquals(mode, Volatile.Read(ref _mode)) && GetActiveGame() == game)
                         {
                             Volatile.Write(ref _frame, new OcrFrame(game, mode, new OcrBatchFrame(mode.Room.GetCode(), lines)));
@@ -130,11 +167,16 @@ internal sealed class ClientPipeline(ClientSettings settings, RoomMode room, Pro
                             if (region != lastRegion || !output.SequenceEqual(previousOutput))
                             {
                                 log($"OCR ROI {region.X},{region.Y} {region.Width}x{region.Height} -> {image.Width}x{image.Height}: "
-                                    + $"{lines.Length} line(s), {output.Count(line => line.Translation is not null)} cache hit(s), "
+                                    + $"{lines.Length} block(s), {output.Count(line => line.Translation is not null)} cache hit(s), "
                                     + $"{Stopwatch.GetElapsedTime(started).TotalMilliseconds:F0} ms.");
                                 if (settings.LogChatText)
-                                    foreach (var line in output)
-                                        log(line.Translation is null ? $"OCR: {line.Source}" : $"OCR: {line.Source} => {line.Translation}");
+                                    foreach (var line in lines)
+                                    {
+                                        var translated = cache.TryGet(line.Key, out var hit) ? hit : null;
+                                        log(translated is null
+                                            ? $"OCR [{line.Kind}]: {line.Text}"
+                                            : $"OCR [{line.Kind}]: {line.Text} => {translated}");
+                                    }
                                 lastRegion = region;
                                 previousOutput = output;
                             }
@@ -168,19 +210,19 @@ internal sealed class ClientPipeline(ClientSettings settings, RoomMode room, Pro
             && frame.Game == GetActiveGame() ? frame.Batch : null;
     }
 
-    private static OcrLine[] ToOcrLines(string[] rawLines)
+    private static OcrLine[] ToOcrLines(ChatTextBlock[] blocks)
     {
-        var result = new List<OcrLine>(rawLines.Length);
-        foreach (var raw in rawLines)
+        var result = new List<OcrLine>(blocks.Length);
+        foreach (var block in blocks)
         {
-            var text = raw.Trim();
+            var text = block.Text.Trim();
             int length = text.EnumerateRunes().Count();
             if (length is 0 or > MaxLineCharacters)
                 continue;
 
             var normalized = TextNormalizer.Normalize(text);
             if (normalized.Length > 0)
-                result.Add(new OcrLine(new TranslationKey("ko", normalized), text, length));
+                result.Add(new OcrLine(new TranslationKey("ko", normalized), text, length, block.Bounds, block.Kind));
         }
         return result.ToArray();
     }

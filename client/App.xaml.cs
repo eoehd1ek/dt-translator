@@ -43,7 +43,7 @@ public partial class App : Application
             var cache = new LruTranslationCache();
             var pipeline = _pipeline = new ClientPipeline(settings, _preferences.Room, _proxy, cache, ClientLog.Write);
             _inputTranslator = new InputTranslator(_proxy, cache);
-            _overlay = new OverlayWindow();
+            _overlay = new OverlayWindow(ClientLog.Write);
             _tray = new TrayIconManager(ChangeRoom, TogglePause, ChangeFont, () => Shutdown());
             _tray.Update(_preferences, _paused);
             _tray.Notify($"In DeadlyTrick, press {GameHotKey.DisplayName}."
@@ -84,9 +84,8 @@ public partial class App : Application
         if (_exiting)
             return;
         var game = _pipeline!.GetActiveGame();
-        bool enabled = !_paused && _popup is null;
-        _hotKey!.SetEnabled(enabled && game is not null);
-        _overlay!.Render(enabled ? _pipeline.ReadOverlay(game) : null, _preferences);
+        _hotKey!.SetEnabled(!_paused && _popup is null && game is not null);
+        _overlay!.Render(_popup is null ? _pipeline.ReadOverlay(game) : null, _preferences);
     }
 
     private void OpenInput()
