@@ -132,10 +132,16 @@ internal static class ChatBlockGrouper
 
         char lastChar = first[^1];
         char nextChar = second[0];
-        bool needsSpace = (char.IsAsciiLetterOrDigit(lastChar) || lastChar is ',' or ';' or ':' or '.')
-            && char.IsAsciiLetterOrDigit(nextChar);
+        bool needsSpace = (IsSpaceDelimitedWordChar(lastChar) || lastChar is ',' or ';' or ':' or '.' or '?' or '!')
+            && IsSpaceDelimitedWordChar(nextChar);
         return needsSpace ? $"{first} {second}" : string.Concat(first, second);
     }
+
+    private static bool IsSpaceDelimitedWordChar(char c) =>
+        char.IsAsciiLetterOrDigit(c)
+        || c is (>= '\uAC00' and <= '\uD7A3')
+            or (>= '\u3131' and <= '\u318E')
+            or (>= '\u1100' and <= '\u11FF');
 
     private sealed record MergedBlock(
         string Text,

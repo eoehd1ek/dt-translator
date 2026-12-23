@@ -1,3 +1,4 @@
+using System.Threading;
 using System.Windows;
 using System.Windows.Threading;
 using DeadlyTrickTranslator.Core;
@@ -8,8 +9,11 @@ namespace DeadlyTrickTranslator;
 
 public partial class App : Application
 {
+    private const string SingleInstanceMutexName = @"Local\DeadlyTrickTranslator.SingleInstance";
+
     private readonly CancellationTokenSource _shutdown = new();
     private readonly List<Task<string>> _pendingInputs = [];
+    private Mutex? _instanceMutex;
     private Task? _pipelineTask;
     private ClientPipeline? _pipeline;
     private ProxyApiClient? _proxy;
@@ -27,6 +31,20 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        _instanceMutex = new Mutex(initiallyOwned: true, SingleInstanceMutexName, out bool createdNew);
+        if (!createdNew)
+        {
+            _instanceMutex.Dispose();
+            _instanceMutex = null;
+            MessageBox.Show(
+                "Deadly Trick Translator is already running. Check the system tray.",
+                "Deadly Trick Translator",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+            Shutdown(0);
+            return;
+        }
+
         try
         {
             var settings = ClientSettings.Load();
@@ -195,6 +213,7 @@ public partial class App : Application
     {
         _exiting = true;
         _uiTimer?.Stop();
+        _popup?.Close();
         _hotKey?.Dispose();
         _tray?.Dispose();
         _shutdown.Cancel();
@@ -211,6 +230,19 @@ public partial class App : Application
         }
         _proxy?.Dispose();
         _shutdown.Dispose();
+        if (_instanceMutex is not null)
+        {
+            try
+            {
+                _instanceMutex.ReleaseMutex();
+            }
+            catch (ApplicationException)
+            {
+                // Ignore if mutex was not owned by this thread.
+            }
+            _instanceMutex.Dispose();
+            _instanceMutex = null;
+        }
         base.OnExit(e);
     }
 

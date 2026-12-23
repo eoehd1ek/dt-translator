@@ -17,6 +17,7 @@ internal sealed class InputPopupWindow : Window
 {
     private const double CardWidth = 520;
     private const double ShadowMargin = 16;
+    private const string DefaultHint = "Enter Translate · Esc";
 
     private static readonly FontFamily PopupFontFamily = new("Malgun Gothic, Segoe UI");
     private static readonly Brush CardBackground = Freeze(new SolidColorBrush(Color.FromArgb(242, 22, 22, 25)));
@@ -79,7 +80,7 @@ internal sealed class InputPopupWindow : Window
 
         _hint = new TextBlock
         {
-            Text = "Enter 번역 · Esc",
+            Text = DefaultHint,
             FontFamily = PopupFontFamily,
             FontSize = 11.5,
             Foreground = MutedText,
@@ -107,7 +108,7 @@ internal sealed class InputPopupWindow : Window
 
         _placeholder = new TextBlock
         {
-            Text = "메시지 입력...",
+            Text = "Type a message...",
             FontFamily = PopupFontFamily,
             FontSize = 17,
             Foreground = PlaceholderText,
@@ -138,7 +139,12 @@ internal sealed class InputPopupWindow : Window
             if (!_busy && _error.Visibility == Visibility.Visible)
                 ClearError();
         };
+        _input.LostKeyboardFocus += (_, _) => UpdatePlaceholderVisibility();
         TextCompositionManager.AddPreviewTextInputStartHandler(_input, (_, _) => _placeholder.Visibility = Visibility.Collapsed);
+        TextCompositionManager.AddPreviewTextInputUpdateHandler(_input, (_, e) =>
+            _placeholder.Visibility = string.IsNullOrEmpty(_input.Text) && string.IsNullOrEmpty(e.TextComposition.CompositionText)
+                ? Visibility.Visible
+                : Visibility.Collapsed);
         TextCompositionManager.AddTextInputHandler(_input, (_, _) => UpdatePlaceholderVisibility());
 
         var inputHost = new Grid { MinHeight = 28 };
@@ -309,7 +315,7 @@ internal sealed class InputPopupWindow : Window
         _busy = true;
         _input.IsReadOnly = true;
         ClearError();
-        SetHint("번역 중...", active: true);
+        SetHint("Translating...", active: true);
         var token = _cancel.Token;
         try
         {
@@ -326,9 +332,9 @@ internal sealed class InputPopupWindow : Window
                 _log($"Input not copied: {ex.Message}");
                 ShowError(ex switch
                 {
-                    ExternalException => "클립보드가 사용 중입니다. Enter로 다시 시도하세요.",
+                    ExternalException => "Clipboard is busy. Press Enter to retry.",
                     ProxyApiException { Retryable: false } => ex.Message,
-                    ProxyApiException => "번역에 실패했습니다. Enter로 다시 시도하세요.",
+                    ProxyApiException => "Translation failed. Press Enter to retry.",
                     _ => ex.Message
                 });
             }
@@ -342,7 +348,7 @@ internal sealed class InputPopupWindow : Window
             {
                 _input.IsReadOnly = false;
                 if (_error.Visibility != Visibility.Visible)
-                    SetHint("Enter 번역 · Esc", active: false);
+                    SetHint(DefaultHint, active: false);
                 _input.Focus();
             }
         }
@@ -359,7 +365,7 @@ internal sealed class InputPopupWindow : Window
 
     private void ShowError(string message)
     {
-        SetHint("Enter 재시도 · Esc", active: false);
+        SetHint("Enter Retry · Esc", active: false);
         _error.Text = message;
         _error.Visibility = Visibility.Visible;
         RefreshHeightForContent();
@@ -371,7 +377,7 @@ internal sealed class InputPopupWindow : Window
         _error.Text = string.Empty;
         _error.Visibility = Visibility.Collapsed;
         if (!_busy)
-            SetHint("Enter 번역 · Esc", active: false);
+            SetHint(DefaultHint, active: false);
         if (wasVisible)
             RefreshHeightForContent();
     }
