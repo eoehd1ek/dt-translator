@@ -4,7 +4,7 @@ namespace DeadlyTrickTranslator.Translation;
 
 internal sealed class InputTranslator(ProxyApiClient? proxy, LruTranslationCache cache)
 {
-    public async Task<string> TranslateAsync(string original, string targetLanguage, CancellationToken cancellationToken)
+    public async Task<string> TranslateAsync(string original, string sourceLanguage, string targetLanguage, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         string text = original.Trim();
@@ -18,7 +18,7 @@ internal sealed class InputTranslator(ProxyApiClient? proxy, LruTranslationCache
             throw new ProxyApiException("Translation server is not configured.", retryable: false);
 
         const long id = 1;
-        var request = new TranslationRequest("INPUT", "ko", targetLanguage, [new(id, text)]);
+        var request = new TranslationRequest("INPUT", sourceLanguage, targetLanguage, [new(id, text)]);
         var response = await proxy.TranslateAsync(_ => request, cancellationToken).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
         var result = response![id];

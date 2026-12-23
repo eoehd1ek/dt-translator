@@ -41,10 +41,10 @@ public partial class App : Application
                 ClientLog.Write("AppToken is not configured; running local OCR only.");
 
             var cache = new LruTranslationCache();
-            var pipeline = _pipeline = new ClientPipeline(settings, _preferences.Room, _proxy, cache, ClientLog.Write);
+            var pipeline = _pipeline = new ClientPipeline(settings, _preferences.Source, _preferences.Target, _proxy, cache, ClientLog.Write);
             _inputTranslator = new InputTranslator(_proxy, cache);
             _overlay = new OverlayWindow(ClientLog.Write);
-            _tray = new TrayIconManager(ChangeRoom, TogglePause, ChangeFont, () => Shutdown());
+            _tray = new TrayIconManager(ChangeSource, ChangeTarget, TogglePause, ChangeFont, () => Shutdown());
             _tray.Update(_preferences, _paused);
             _tray.Notify($"In DeadlyTrick, press {GameHotKey.DisplayName}."
                 + (_proxy is null ? " Translation server is not configured." : ""));
@@ -93,9 +93,10 @@ public partial class App : Application
         if (_exiting || _paused || _popup is not null || _pipeline!.GetActiveGame() is not { } game)
             return;
 
-        var room = _preferences.Room;
-        var popup = new InputPopupWindow(room,
-            (text, token) => TranslateInput(text, room, token), Clipboard.SetText, ClientLog.Write);
+        var source = _preferences.Source;
+        var target = _preferences.Target;
+        var popup = new InputPopupWindow(source, target,
+            (text, token) => TranslateInput(text, target, source, token), Clipboard.SetText, ClientLog.Write);
         _popup = popup;
         popup.Closed += (_, _) =>
         {
@@ -108,7 +109,8 @@ public partial class App : Application
         popup.Open(game);
     }
 
-    private Task<string> TranslateInput(string text, RoomMode room, CancellationToken popupCancellation)
+    private Task<string> TranslateInput(string text, TranslationLanguage inputLanguage, TranslationLanguage outputLanguage,
+        CancellationToken popupCancellation)
     {
         _pendingInputs.RemoveAll(task => task.IsCompleted);
         var operation = TranslateAsync();
@@ -118,16 +120,31 @@ public partial class App : Application
         async Task<string> TranslateAsync()
         {
             using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(popupCancellation, _shutdown.Token);
-            return await _inputTranslator!.TranslateAsync(text, room.GetCode(), lifetime.Token).ConfigureAwait(false);
+            return await _inputTranslator!.TranslateAsync(text, inputLanguage.GetCode(), outputLanguage.GetCode(), lifetime.Token)
+                .ConfigureAwait(false);
         }
     }
 
-    private void ChangeRoom(RoomMode room)
+    private void ChangeSource(TranslationLanguage source)
     {
-        if (room == _preferences.Room)
+        if (source == _preferences.Source)
             return;
-        _preferences = _preferences with { Room = room };
-        _pipeline!.SetMode(room, _paused);
+        var target = source == _preferences.Target ? _preferences.Source : _preferences.Target;
+        ApplyLanguages(source, target);
+    }
+
+    private void ChangeTarget(TranslationLanguage target)
+    {
+        if (target == _preferences.Target)
+            return;
+        var source = target == _preferences.Source ? _preferences.Target : _preferences.Source;
+        ApplyLanguages(source, target);
+    }
+
+    private void ApplyLanguages(TranslationLanguage source, TranslationLanguage target)
+    {
+        _preferences = _preferences with { Source = source, Target = target };
+        _pipeline!.SetMode(source, target, _paused);
         _popup?.Close();
         SavePreferences();
         RefreshUi();
@@ -150,7 +167,7 @@ public partial class App : Application
     private void TogglePause()
     {
         _paused = !_paused;
-        _pipeline!.SetMode(_preferences.Room, _paused);
+        _pipeline!.SetMode(_preferences.Source, _preferences.Target, _paused);
         if (_paused)
             _popup?.Close();
         _tray!.Update(_preferences, _paused);

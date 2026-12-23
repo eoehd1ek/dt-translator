@@ -13,22 +13,23 @@ internal sealed record ActiveGame(GameWindow Window, Rectangle ClientBounds);
 internal sealed record OverlayBlock(NormalizedRect Bounds, string TranslatedText, string? SpeakerText = null);
 internal sealed record OverlayFrame(Rectangle Viewport, OverlayBlock[] Blocks, bool ServerConfigured, bool Paused);
 
-internal sealed class ClientPipeline(ClientSettings settings, RoomMode room, ProxyApiClient? proxy,
-    LruTranslationCache cache, Action<string> log)
+internal sealed class ClientPipeline(ClientSettings settings, TranslationLanguage source, TranslationLanguage target,
+    ProxyApiClient? proxy, LruTranslationCache cache, Action<string> log)
 {
     private static readonly TimeSpan DiscoveryInterval = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan OcrInterval = TimeSpan.FromSeconds(0.8);
     private const int MaxLineCharacters = 200;
 
     private readonly GameWindowTracker _tracker = new();
-    private CaptureMode _mode = new(room, false);
+    private CaptureMode _mode = new(source, target, false);
     private GameWindow? _window;
     private OcrFrame? _frame;
 
-    private sealed record CaptureMode(RoomMode Room, bool Paused);
+    private sealed record CaptureMode(TranslationLanguage Source, TranslationLanguage Target, bool Paused);
     private sealed record OcrFrame(ActiveGame Game, CaptureMode Mode, OcrBatchFrame Batch);
 
-    public void SetMode(RoomMode room, bool paused) => Volatile.Write(ref _mode, new CaptureMode(room, paused));
+    public void SetMode(TranslationLanguage source, TranslationLanguage target, bool paused) =>
+        Volatile.Write(ref _mode, new CaptureMode(source, target, paused));
 
     public ActiveGame? GetActiveGame()
     {
@@ -157,11 +158,12 @@ internal sealed class ClientPipeline(ClientSettings settings, RoomMode room, Pro
                                 (double)region.Width / viewport.Width,
                                 (double)region.Height / viewport.Height)
                             : settings.NormalizedRect;
-                        var grouped = ChatBlockGrouper.Group(engine.ReadLines(image, cancellationToken), actualRoi, MaxLineCharacters);
-                        var lines = ToOcrLines(grouped);
+                        var grouped = ChatBlockGrouper.Group(engine.ReadLines(image, mode.Source, cancellationToken), actualRoi, MaxLineCharacters);
+                        string targetCode = mode.Target.GetCode();
+                        var lines = ToOcrLines(grouped, targetCode);
                         if (ReferenceEquals(mode, Volatile.Read(ref _mode)) && GetActiveGame() == game)
                         {
-                            Volatile.Write(ref _frame, new OcrFrame(game, mode, new OcrBatchFrame(mode.Room.GetCode(), lines)));
+                            Volatile.Write(ref _frame, new OcrFrame(game, mode, new OcrBatchFrame(mode.Source.GetCode(), targetCode, lines)));
                             var output = lines.Select(line => (Source: line.Text,
                                 Translation: cache.TryGet(line.Key, out var translated) ? translated : null)).ToArray();
                             if (region != lastRegion || !output.SequenceEqual(previousOutput))
@@ -214,7 +216,7 @@ internal sealed class ClientPipeline(ClientSettings settings, RoomMode room, Pro
             && frame.Game == GetActiveGame() ? frame.Batch : null;
     }
 
-    private static OcrLine[] ToOcrLines(ChatTextBlock[] blocks)
+    private static OcrLine[] ToOcrLines(ChatTextBlock[] blocks, string targetLanguage)
     {
         var result = new List<OcrLine>(blocks.Length);
         foreach (var block in blocks)
@@ -226,7 +228,7 @@ internal sealed class ClientPipeline(ClientSettings settings, RoomMode room, Pro
 
             var normalized = TextNormalizer.Normalize(text);
             if (normalized.Length > 0)
-                result.Add(new OcrLine(new TranslationKey("ko", normalized), text, length, block.Bounds, block.Kind));
+                result.Add(new OcrLine(new TranslationKey(targetLanguage, normalized), text, length, block.Bounds, block.Kind));
         }
         return result.ToArray();
     }

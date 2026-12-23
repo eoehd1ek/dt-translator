@@ -2,20 +2,35 @@
   <PropertyGroup>
     <OcrModelDirectory>$(BaseIntermediateOutputPath)rapidocr-4.2.0</OcrModelDirectory>
     <OcrModelSource>https://raw.githubusercontent.com/BobLd/RapidOcrNet/7b5c432e4262470b6d81bf1710c3bd52fc438566/RapidOcrNet/models/v6</OcrModelSource>
+    <KoreanOcrModelDirectory>$(BaseIntermediateOutputPath)rapidocr-v5-korean</KoreanOcrModelDirectory>
+    <KoreanOcrModelSource>https://huggingface.co/monkt/paddleocr-onnx/resolve/7b02d0a30a07ba2b92ad1ff5a8941ae2c633de65/languages/korean</KoreanOcrModelSource>
   </PropertyGroup>
 
-  <!-- NuGet bundles the v5 Latin models and classifier, not the v6 Chinese/Japanese recognizer. -->
+  <!-- NuGet bundles the v5 detector, classifier, and Latin recognizer; fetch v6 CJK/Latin and v5 Korean recognizers. -->
   <ItemGroup>
     <OcrModel Include="PP-OCRv6_det_small.onnx" FileHash="090f04abcd9d9a7498bc4ebf677e4cb9bdce1fe4197ddb7e529f1ef44e1ff94f" />
-    <OcrModel Include="PP-OCRv6_rec_small.onnx" FileHash="6f327246b50388f3c176ae304bd95767ea6dc0c9ae92153ef8cbe210b3c14884" />
-    <OcrModel Include="ppocrv6_dict.txt" FileHash="b5f2bfe2bdd9448429e3e82b51c789775d9b42f2403d082b00662eb77e401c5d" />
+    <OcrModel Include="PP-OCRv6_rec_small.onnx" FileHash="6F327246B50388F3C176AE304BD95767EA6DC0C9AE92153EF8CBE210B3C14884" />
+    <OcrModel Include="ppocrv6_dict.txt" FileHash="B5F2BFE2BDD9448429E3E82B51C789775D9B42F2403D082B00662EB77E401C5D" />
     <None Include="@(OcrModel->'$(OcrModelDirectory)/%(Identity)')"
           Link="models/v6/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+
+    <KoreanOcrModel Include="korean_PP-OCRv5_rec_mobile_infer.onnx" RemoteFile="rec.onnx"
+                    FileHash="322F140154C820FCB83C3D24CFE42C9EC70DD1A1834163306A7338136E4F1EAA" />
+    <KoreanOcrModel Include="ppocrv5_korean_dict.txt" RemoteFile="dict.txt"
+                    FileHash="A88071C68C01707489BAA79EBE0405B7BEB5CCA229F4FC94CC3EF992328802D7" />
+    <None Include="@(KoreanOcrModel->'$(KoreanOcrModelDirectory)/%(Identity)')"
+          Link="models/v5/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <Target Name="PrepareRapidOcrModels" BeforeTargets="PrepareForBuild" Condition="'$(DesignTimeBuild)' != 'true'">
     <DownloadFile SourceUrl="$(OcrModelSource)/%(OcrModel.Identity)" DestinationFolder="$(OcrModelDirectory)"
                   Condition="!Exists('$(OcrModelDirectory)/%(OcrModel.Identity)')" />
     <VerifyFileHash File="$(OcrModelDirectory)/%(OcrModel.Identity)" Hash="%(OcrModel.FileHash)" Algorithm="SHA256" />
+
+    <DownloadFile SourceUrl="$(KoreanOcrModelSource)/%(KoreanOcrModel.RemoteFile)"
+                  DestinationFolder="$(KoreanOcrModelDirectory)"
+                  DestinationFileName="%(KoreanOcrModel.Identity)"
+                  Condition="!Exists('$(KoreanOcrModelDirectory)/%(KoreanOcrModel.Identity)')" />
+    <VerifyFileHash File="$(KoreanOcrModelDirectory)/%(KoreanOcrModel.Identity)" Hash="%(KoreanOcrModel.FileHash)" Algorithm="SHA256" />
   </Target>
 </Project>

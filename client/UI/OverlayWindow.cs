@@ -53,7 +53,8 @@ internal sealed class OverlayWindow : Window
     private sealed record RenderSnapshot(
         PixelRect Viewport,
         double DpiScale,
-        RoomMode Room,
+        TranslationLanguage Source,
+        TranslationLanguage Target,
         double FontSize,
         bool Paused,
         bool ServerConfigured,
@@ -155,7 +156,8 @@ internal sealed class OverlayWindow : Window
         _lastRender = new RenderSnapshot(
             frame.Viewport,
             dpiScale,
-            preferences.Room,
+            preferences.Source,
+            preferences.Target,
             preferences.OverlayFontSize,
             frame.Paused,
             frame.ServerConfigured,
@@ -165,7 +167,7 @@ internal sealed class OverlayWindow : Window
     private void UpdateStatusBadge(OverlayFrame frame, UserPreferences preferences,
         double canvasWidth, double canvasHeight, double scale)
     {
-        string pair = preferences.Room == RoomMode.Japanese ? "JP -> KO" : "CN -> KO";
+        string pair = $"{preferences.Source.GetBadgeCode()} -> {preferences.Target.GetBadgeCode()}";
         if (frame.Paused)
         {
             _statusText.Text = $"{pair} (STOP)";
@@ -268,7 +270,8 @@ internal sealed class OverlayWindow : Window
         previous is not null
         && previous.Viewport == frame.Viewport
         && Math.Abs(previous.DpiScale - dpiScale) < 0.001
-        && previous.Room == preferences.Room
+        && previous.Source == preferences.Source
+        && previous.Target == preferences.Target
         && previous.FontSize == preferences.OverlayFontSize
         && previous.Paused == frame.Paused
         && previous.ServerConfigured == frame.ServerConfigured

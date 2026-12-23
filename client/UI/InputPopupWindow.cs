@@ -24,7 +24,8 @@ internal sealed class InputPopupWindow : Window
     private bool _busy;
     private bool _closed;
 
-    public InputPopupWindow(RoomMode room, Func<string, CancellationToken, Task<string>> translate, Action<string> copy, Action<string> log)
+    public InputPopupWindow(TranslationLanguage roomLanguage, TranslationLanguage userLanguage,
+        Func<string, CancellationToken, Task<string>> translate, Action<string> copy, Action<string> log)
     {
         _translate = translate;
         _copy = copy;
@@ -41,7 +42,7 @@ internal sealed class InputPopupWindow : Window
         var panel = new StackPanel { Margin = new Thickness(14, 10, 14, 10) };
         panel.Children.Add(new TextBlock
         {
-            Text = room == RoomMode.Japanese ? "Korean to Japanese" : "Korean to Simplified Chinese",
+            Text = $"{userLanguage.GetDisplayName()} -> {roomLanguage.GetDisplayName()}",
             FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 6)
         });
         panel.Children.Add(_input);

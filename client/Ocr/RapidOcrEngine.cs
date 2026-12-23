@@ -1,5 +1,6 @@
 using System.IO;
 using DeadlyTrickTranslator.Capture;
+using DeadlyTrickTranslator.Core;
 using RapidOcrNet;
 using SkiaSharp;
 
@@ -7,15 +8,21 @@ namespace DeadlyTrickTranslator.Ocr;
 
 internal sealed class RapidOcrEngine : IDisposable
 {
-    private readonly Lazy<RapidOcr> _engine = new(CreateEngine);
+    private const string KoreanRecModelPath = "models/v5/korean_PP-OCRv5_rec_mobile_infer.onnx";
+    private const string KoreanKeysPath = "models/v5/ppocrv5_korean_dict.txt";
 
-    public OcrDetectedLine[] ReadLines(SKBitmap image, CancellationToken cancellationToken)
+    private readonly Lazy<RapidOcr> _cjkLatinEngine = new(CreateCjkLatinEngine);
+    private readonly Lazy<RapidOcr> _koreanEngine = new(CreateKoreanEngine);
+
+    public OcrDetectedLine[] ReadLines(SKBitmap image, TranslationLanguage sourceLanguage, CancellationToken cancellationToken)
     {
         if (image.Width <= 0 || image.Height <= 0)
             return [];
 
-        var options = RapidOcrOptions.PPOCRv6 with { DoAngle = false };
-        var result = _engine.Value.Detect(image, options, cancellationToken: cancellationToken);
+        bool useKorean = sourceLanguage == TranslationLanguage.Korean;
+        var engine = useKorean ? _koreanEngine.Value : _cjkLatinEngine.Value;
+        var options = (useKorean ? RapidOcrOptions.Default : RapidOcrOptions.PPOCRv6) with { DoAngle = false };
+        var result = engine.Detect(image, options, cancellationToken: cancellationToken);
         var lines = new List<OcrDetectedLine>(result.TextBlocks.Length);
         foreach (var block in result.TextBlocks)
         {
@@ -50,7 +57,7 @@ internal sealed class RapidOcrEngine : IDisposable
         return lines.ToArray();
     }
 
-    private static RapidOcr CreateEngine()
+    private static RapidOcr CreateCjkLatinEngine()
     {
         var preset = RapidOcrModelSet.PPOCRv6Small;
         var models = preset with
@@ -60,7 +67,24 @@ internal sealed class RapidOcrEngine : IDisposable
             RecModelPath = Resolve(preset.RecModelPath),
             KeysPath = Resolve(preset.KeysPath)
         };
+        return InitEngine(models);
+    }
 
+    private static RapidOcr CreateKoreanEngine()
+    {
+        var preset = RapidOcrModelSet.PPOCRv5Latin;
+        var models = preset with
+        {
+            DetModelPath = Resolve(preset.DetModelPath),
+            ClsModelPath = Resolve(preset.ClsModelPath),
+            RecModelPath = Resolve(KoreanRecModelPath),
+            KeysPath = Resolve(KoreanKeysPath)
+        };
+        return InitEngine(models);
+    }
+
+    private static RapidOcr InitEngine(RapidOcrModelSet models)
+    {
         var engine = new RapidOcr();
         try
         {
@@ -78,7 +102,9 @@ internal sealed class RapidOcrEngine : IDisposable
 
     public void Dispose()
     {
-        if (_engine.IsValueCreated)
-            _engine.Value.Dispose();
+        if (_cjkLatinEngine.IsValueCreated)
+            _cjkLatinEngine.Value.Dispose();
+        if (_koreanEngine.IsValueCreated)
+            _koreanEngine.Value.Dispose();
     }
 }

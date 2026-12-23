@@ -5,7 +5,7 @@ using DeadlyTrickTranslator.Ocr;
 namespace DeadlyTrickTranslator.Translation;
 
 internal sealed record OcrLine(TranslationKey Key, string Text, int CharacterCount, NormalizedRect Bounds, ChatBlockKind Kind);
-internal sealed record OcrBatchFrame(string SourceLanguage, IReadOnlyList<OcrLine> Lines);
+internal sealed record OcrBatchFrame(string SourceLanguage, string TargetLanguage, IReadOnlyList<OcrLine> Lines);
 
 internal sealed class OcrTranslationWorker(ProxyApiClient proxy, LruTranslationCache cache,
     Action<string> log, TimeProvider? clock = null)
@@ -70,7 +70,7 @@ internal sealed class OcrTranslationWorker(ProxyApiClient proxy, LruTranslationC
         if (previous is not null)
         {
             // Retry only original blocks that still appear in the latest frame.
-            if (previous.Source != frame.SourceLanguage)
+            if (previous.Source != frame.SourceLanguage || previous.Target != frame.TargetLanguage)
                 return null;
             var visibleKeys = frame.Lines.Select(line => line.Key).ToHashSet();
             var remaining = previous.Messages.Where(message => visibleKeys.Contains(sent[message.Id])).ToArray();
@@ -96,7 +96,7 @@ internal sealed class OcrTranslationWorker(ProxyApiClient proxy, LruTranslationC
             if (messages.Count == MaxBatchLines)
                 break;
         }
-        return messages.Count == 0 ? null : new TranslationRequest("OCR", frame.SourceLanguage, "ko", messages);
+        return messages.Count == 0 ? null : new TranslationRequest("OCR", frame.SourceLanguage, frame.TargetLanguage, messages);
     }
 
     private bool IsEligible(OcrLine line) => (!_failedAt.TryGetValue(line.Key, out var timestamp)
