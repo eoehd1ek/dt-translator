@@ -1,6 +1,8 @@
 spring:
   application:
     name: dt
+  config:
+    import: optional:file:./.env[.properties]
   threads:
     virtual:
       enabled: true
@@ -16,14 +18,16 @@ spring:
     openai:
       api-key: ${OPENAI_API_KEY}
       chat:
-        options:
-          model: ${OPENAI_MODEL}
-          max-tokens: 700
-          timeout: 10s
-          max-retries: 0
+        model: ${OPENAI_MODEL}
+        max-tokens: 700
+      timeout: 10s
+      max-retries: 0
 
 server:
-  forward-headers-strategy: none
+  request:
+    header:
+      forwarded:
+        strategy: none
 
 translation:
   app-token: ${APP_TOKEN}
