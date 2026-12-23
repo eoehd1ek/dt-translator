@@ -73,8 +73,8 @@ jobs:
           tags: |
             ${{ steps.image.outputs.ref }}
             ${{ steps.image.outputs.latest }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=server
+          cache-to: type=gha,mode=max,scope=server
 
   deploy:
     needs: build-and-push

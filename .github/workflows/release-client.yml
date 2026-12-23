@@ -31,6 +31,20 @@ jobs:
         with:
           dotnet-version: "10.0.x"
 
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-win-x64-${{ hashFiles('client/**/*.csproj') }}
+          restore-keys: |
+            nuget-win-x64-
+
+      - name: Cache RapidOCR v6 models
+        uses: actions/cache@v4
+        with:
+          path: client/obj/rapidocr-4.2.0
+          key: rapidocr-models-${{ hashFiles('client/Ocr/Models.targets') }}
+
       - name: Inject SERVER_URL and APP_TOKEN into appsettings.json
         shell: pwsh
         env:
