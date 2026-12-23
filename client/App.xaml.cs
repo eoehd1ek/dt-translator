@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using System.Windows.Threading;
 using DeadlyTrickTranslator.Core;
 using DeadlyTrickTranslator.Translation;
@@ -84,20 +84,37 @@ public partial class App : Application
         if (_exiting)
             return;
         var game = _pipeline!.GetActiveGame();
-        _hotKey!.SetEnabled(!_paused && _popup is null && game is not null);
+        _hotKey!.SetEnabled(!_paused && game is not null && _popup?.IsActive != true);
         _overlay!.Render(_popup is null ? _pipeline.ReadOverlay(game) : null, _preferences);
     }
 
     private void OpenInput()
     {
-        if (_exiting || _paused || _popup is not null || _pipeline!.GetActiveGame() is not { } game)
+        if (_exiting || _paused || _pipeline!.GetActiveGame() is not { } game)
             return;
+
+        if (_popup is not null)
+        {
+            _popup.FocusInput();
+            RefreshUi();
+            return;
+        }
 
         var source = _preferences.Source;
         var target = _preferences.Target;
         var popup = new InputPopupWindow(source, target,
             (text, token) => TranslateInput(text, target, source, token), Clipboard.SetText, ClientLog.Write);
         _popup = popup;
+        popup.Activated += (_, _) =>
+        {
+            if (!_exiting)
+                RefreshUi();
+        };
+        popup.Deactivated += (_, _) =>
+        {
+            if (!_exiting)
+                _ = Dispatcher.InvokeAsync(RefreshUi, DispatcherPriority.Background);
+        };
         popup.Closed += (_, _) =>
         {
             _popup = null;

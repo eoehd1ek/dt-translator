@@ -20,6 +20,11 @@ internal static class WindowInterop
             && Marshal.GetLastPInvokeError() != 0)
             throw new Win32Exception(Marshal.GetLastPInvokeError());
 
+        ExcludeFromCapture(hwnd, log);
+    }
+
+    public static void ExcludeFromCapture(nint hwnd, Action<string>? log = null)
+    {
         if (!SetWindowDisplayAffinity(hwnd, WdaExcludeFromCapture))
             log?.Invoke($"SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE) failed with Win32 error {Marshal.GetLastPInvokeError()}.");
     }
@@ -27,6 +32,8 @@ internal static class WindowInterop
     public static bool Position(nint hwnd, Rectangle pixels, bool topmost = false) =>
         SetWindowPos(hwnd, topmost ? HwndTopMost : 0, pixels.X, pixels.Y, pixels.Width, pixels.Height,
             topmost ? (0x0010u | 0x0200u) : (0x0010u | 0x0004u | 0x0200u));
+
+    public static bool BringToForeground(nint hwnd) => SetForegroundWindow(hwnd);
 
     [DllImport("user32.dll", EntryPoint = "GetWindowLongW")]
     private static extern int GetWindowLong(nint hwnd, int index);
@@ -41,6 +48,10 @@ internal static class WindowInterop
     [DllImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool SetWindowDisplayAffinity(nint hwnd, uint affinity);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetForegroundWindow(nint hwnd);
 
     [DllImport("user32.dll")]
     internal static extern uint GetDpiForWindow(nint hwnd);
