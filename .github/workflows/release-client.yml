@@ -1,4 +1,5 @@
 name: Release Client
+run-name: "Release Client (${{ github.ref_name }})${{ github.event.head_commit.message && format(' | {0}', github.event.head_commit.message) || '' }}"
 
 on:
   push:
