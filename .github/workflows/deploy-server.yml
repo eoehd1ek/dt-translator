@@ -197,26 +197,26 @@ jobs:
             exit 1
           fi
 
-          # An unauthenticated POST must reach Spring and return 401 without calling OpenAI.
+          # Check Spring liveness through the local Nginx HTTPS virtual host.
           status=""
           for attempt in {1..15}; do
             status=$(docker compose exec -T nginx curl --silent --insecure --noproxy '*' \
                 --max-time 3 --output /dev/null --write-out '%{http_code}' \
-                --resolve dt.eoehd1ek.com:443:127.0.0.1 --request POST \
-                https://dt.eoehd1ek.com/api/v1/translate) || status=""
-            if [[ "$status" == 401 ]]; then
+                --resolve dt.eoehd1ek.com:443:127.0.0.1 \
+                https://dt.eoehd1ek.com/healthz) || status=""
+            if [[ "$status" == 200 ]]; then
               break
             fi
             if [[ "$attempt" != 15 ]]; then sleep 2; fi
           done
-          if [[ "$status" != 401 ]]; then
-            echo "::error::Translation route through Nginx returned ${status:-no response}; expected HTTP 401."
+          if [[ "$status" != 200 ]]; then
+            echo "::error::Spring health check through Nginx returned ${status:-no response}; expected HTTP 200 from /healthz."
             docker compose ps -a || true
             docker compose logs --tail 30 nginx || true
             docker compose logs --tail 50 server || true
             exit 1
           fi
-          echo "Translation route through Nginx returned HTTP 401 as expected."
+          echo "Spring health check through Nginx returned HTTP 200."
 
           # Monitoring connectivity is reported separately from translation availability.
           for url in http://prometheus:9090/-/ready http://loki:3100/ready; do

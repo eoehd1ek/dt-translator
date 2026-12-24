@@ -3,8 +3,11 @@
 #   docker compose -f infra/compose.yml -f infra/compose.local.yml up -d --build server prometheus loki alloy grafana
 # Local endpoints:
 #   Translation API : http://localhost:8080/api/v1/translate
+#   Liveness        : http://localhost:8080/healthz
 #   Actuator metrics: http://localhost:9000/actuator/prometheus
 #   Grafana         : http://localhost:3000 (default admin / admin)
+
+name: dt-translator-local
 
 services:
   server:

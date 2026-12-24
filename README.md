@@ -104,13 +104,15 @@ flowchart TD
 
 `server-v*` 태그를 푸시할 때만 시작하며, 태그가 가리키는 커밋이 `main` 이력에 포함되어야 배포합니다. `main` 브랜치 푸시만으로는 배포하지 않습니다.
 
+배포 후 OCI에서 Nginx를 거쳐 Spring의 `GET /healthz`가 `200 OK`를 반환하는지 확인합니다.
+
 ```mermaid
 flowchart TD
     S1["server-v* 태그 푸시<br/>main 이력 확인"]
     S2["GitHub Runner<br/>테스트 / ARM64 빌드"]
     S3["GHCR<br/>이미지 푸시"]
     S4["OCI Runner<br/>이미지 pull / 배포"]
-    S5["Nginx 리로드"]
+    S5["Nginx 리로드 / 헬스 체크"]
 
     S1 --> S2 --> S3 --> S4 --> S5
 ```
@@ -233,6 +235,7 @@ docker compose -f infra/compose.yml -f infra/compose.local.yml up -d --build ser
 ```
 
 - 번역 API: `http://localhost:8080/api/v1/translate`
+- 헬스 체크: `http://localhost:8080/healthz`
 - Actuator 메트릭: `http://localhost:9000/actuator/prometheus`
 - Grafana 대시보드: `http://localhost:3000`
 

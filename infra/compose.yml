@@ -1,3 +1,5 @@
+name: dtt
+
 services:
   server:
     image: ${SERVER_IMAGE:-dt-translator-server:local}
