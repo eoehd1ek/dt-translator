@@ -58,6 +58,7 @@ internal sealed class OverlayWindow : Window
         double FontSize,
         bool Paused,
         bool ServerConfigured,
+        bool ServerUnavailable,
         OverlayBlock[] Blocks);
 
     public OverlayWindow(Action<string> log)
@@ -161,6 +162,7 @@ internal sealed class OverlayWindow : Window
             preferences.OverlayFontSize,
             frame.Paused,
             frame.ServerConfigured,
+            frame.ServerUnavailable,
             frame.Blocks);
     }
 
@@ -176,9 +178,9 @@ internal sealed class OverlayWindow : Window
             _statusBadge.BorderBrush = BadgePausedBorder;
             _statusBadge.Opacity = 0.80;
         }
-        else if (!frame.ServerConfigured)
+        else if (!frame.ServerConfigured || frame.ServerUnavailable)
         {
-            _statusText.Text = $"{pair} (NO SERVER)";
+            _statusText.Text = $"{pair} ({(frame.ServerConfigured ? "SERVER UNREACHABLE" : "NO SERVER")})";
             _statusText.Foreground = BadgeActiveText;
             _statusDot.Fill = WarningDotBrush;
             _statusBadge.BorderBrush = BadgeWarningBorder;
@@ -275,6 +277,7 @@ internal sealed class OverlayWindow : Window
         && previous.FontSize == preferences.OverlayFontSize
         && previous.Paused == frame.Paused
         && previous.ServerConfigured == frame.ServerConfigured
+        && previous.ServerUnavailable == frame.ServerUnavailable
         && previous.Blocks.SequenceEqual(frame.Blocks);
 
     private static T Freeze<T>(T freezable) where T : Freezable

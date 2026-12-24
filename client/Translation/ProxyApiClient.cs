@@ -8,24 +8,32 @@ namespace DeadlyTrickTranslator.Translation;
 internal sealed record TranslationRequest(string Mode, string Source, string Target, IReadOnlyList<TranslationMessage> Messages);
 internal sealed record TranslationMessage(long Id, string Text);
 internal sealed record TranslationResponse(TranslationMessage[] Translations);
-internal sealed class ProxyApiException(string message, bool retryable) : Exception(message)
+internal sealed class ProxyApiException(string message, bool retryable, bool checkAvailability = false) : Exception(message)
 {
     public bool Retryable { get; } = retryable;
+    public bool CheckAvailability { get; } = checkAvailability;
 }
 
 internal sealed class ProxyApiClient : IDisposable
 {
     private static readonly TimeSpan MinimumInterval = TimeSpan.FromSeconds(2.2);
     private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(1.2);
+    private static readonly TimeSpan HealthTimeout = TimeSpan.FromSeconds(3);
+    private static readonly TimeSpan HealthCheckInterval = TimeSpan.FromSeconds(10);
     private const int MaxRetries = 2;
 
     private readonly HttpClient _httpClient;
     private readonly Uri _endpoint;
+    private readonly Uri _healthEndpoint;
     private readonly string _token;
     private readonly Action<string> _log;
     private readonly TimeProvider _clock;
     private readonly SemaphoreSlim _inFlight = new(1, 1);
     private long? _lastSend;
+    private long? _lastHealthCheck;
+    private volatile bool _serverUnavailable;
+
+    public bool ServerUnavailable => _serverUnavailable;
 
     public ProxyApiClient(string serverUrl, string appToken, Action<string> log,
         HttpMessageHandler? handler = null, TimeProvider? clock = null)
@@ -37,6 +45,7 @@ internal sealed class ProxyApiClient : IDisposable
             throw new ArgumentException("AppToken must be a non-empty token with no spaces or control characters.");
 
         _endpoint = new Uri(server, "/api/v1/translate");
+        _healthEndpoint = new Uri(server, "/healthz");
         _token = appToken;
         _log = log;
         _clock = clock ?? TimeProvider.System;
@@ -72,12 +81,30 @@ internal sealed class ProxyApiClient : IDisposable
 
                 try
                 {
-                    return await PostAsync(request, attempt, cancellationToken).ConfigureAwait(false);
+                    var translations = await PostAsync(request, attempt, cancellationToken).ConfigureAwait(false);
+                    _serverUnavailable = false;
+                    _lastHealthCheck = null;
+                    return translations;
                 }
                 catch (ProxyApiException ex) when (ex.Retryable && attempt < MaxRetries)
                 {
                     _log($"{ex.Message} Retry {attempt + 1}/{MaxRetries}.");
                     await Task.Delay(RetryDelay, _clock, cancellationToken).ConfigureAwait(false);
+                }
+                catch (ProxyApiException ex) when (ex.CheckAvailability)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (_lastHealthCheck is not { } checkedAt || _clock.GetElapsedTime(checkedAt) >= HealthCheckInterval)
+                    {
+                        _serverUnavailable = await IsHealthEndpointUnavailableAsync(cancellationToken).ConfigureAwait(false);
+                        _lastHealthCheck = _clock.GetTimestamp();
+                    }
+                    if (_serverUnavailable)
+                    {
+                        _log(ex.Message);
+                        throw new ProxyApiException("Cannot reach the translation server. Check your connection and try again.", retryable: false);
+                    }
+                    throw;
                 }
             }
         }
@@ -102,7 +129,8 @@ internal sealed class ProxyApiClient : IDisposable
             {
                 bool retryable = response.StatusCode is HttpStatusCode.BadGateway
                     or HttpStatusCode.ServiceUnavailable or HttpStatusCode.GatewayTimeout;
-                throw new ProxyApiException($"Proxy returned HTTP {(int)response.StatusCode}.", retryable);
+                throw new ProxyApiException($"Proxy returned HTTP {(int)response.StatusCode}.", retryable,
+                    checkAvailability: (int)response.StatusCode >= 500);
             }
 
             var body = await response.Content.ReadFromJsonAsync<TranslationResponse>(cancellationToken).ConfigureAwait(false);
@@ -121,11 +149,12 @@ internal sealed class ProxyApiClient : IDisposable
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            throw new ProxyApiException("Proxy request timed out.", retryable: true);
+            throw new ProxyApiException("Proxy request timed out.", retryable: true, checkAvailability: true);
         }
         catch (HttpRequestException ex)
         {
-            throw new ProxyApiException($"Proxy connection failed ({ex.HttpRequestError}).", ex.InnerException is TimeoutException);
+            throw new ProxyApiException($"Proxy connection failed ({ex.HttpRequestError}).", ex.InnerException is TimeoutException,
+                checkAvailability: true);
         }
         catch (JsonException)
         {
@@ -134,6 +163,31 @@ internal sealed class ProxyApiClient : IDisposable
     }
 
     private static ProxyApiException InvalidResponse() => new("Proxy returned an invalid translation batch.", retryable: false);
+
+    private async Task<bool> IsHealthEndpointUnavailableAsync(CancellationToken cancellationToken)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(HealthTimeout);
+        try
+        {
+            using var response = await _httpClient.GetAsync(_healthEndpoint, HttpCompletionOption.ResponseHeadersRead, timeout.Token)
+                .ConfigureAwait(false);
+            _log($"Proxy health returned HTTP {(int)response.StatusCode}.");
+            // A blocked or not-yet-deployed probe (such as 403/404) is inconclusive.
+            return (int)response.StatusCode >= 500;
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            _log("Proxy health check timed out.");
+            return true;
+        }
+        catch (HttpRequestException ex)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            _log($"Proxy health connection failed ({ex.HttpRequestError}).");
+            return true;
+        }
+    }
 
     public void Dispose()
     {

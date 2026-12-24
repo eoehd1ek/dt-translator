@@ -11,7 +11,7 @@ namespace DeadlyTrickTranslator.Core;
 
 internal sealed record ActiveGame(GameWindow Window, Rectangle ClientBounds);
 internal sealed record OverlayBlock(NormalizedRect Bounds, string TranslatedText, string? SpeakerText = null);
-internal sealed record OverlayFrame(Rectangle Viewport, OverlayBlock[] Blocks, bool ServerConfigured, bool Paused);
+internal sealed record OverlayFrame(Rectangle Viewport, OverlayBlock[] Blocks, bool ServerConfigured, bool ServerUnavailable, bool Paused);
 
 internal sealed class ClientPipeline(ClientSettings settings, TranslationLanguage source, TranslationLanguage target,
     ProxyApiClient? proxy, LruTranslationCache cache, Action<string> log)
@@ -48,13 +48,13 @@ internal sealed class ClientPipeline(ClientSettings settings, TranslationLanguag
 
         var mode = Volatile.Read(ref _mode);
         if (mode.Paused)
-            return new OverlayFrame(viewport, [], proxy is not null, Paused: true);
+            return new OverlayFrame(viewport, [], proxy is not null, proxy?.ServerUnavailable == true, Paused: true);
 
         var frame = Volatile.Read(ref _frame);
         OverlayBlock[] blocks = frame?.Game == game && ReferenceEquals(frame.Mode, mode)
             ? BuildOverlayBlocks(frame.Batch.Lines, frame.Batch.TargetLanguage)
             : [];
-        return new OverlayFrame(viewport, blocks, proxy is not null, Paused: false);
+        return new OverlayFrame(viewport, blocks, proxy is not null, proxy?.ServerUnavailable == true, Paused: false);
     }
 
     private OverlayBlock[] BuildOverlayBlocks(IReadOnlyList<OcrLine> lines, string targetLanguage)
