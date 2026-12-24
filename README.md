@@ -102,9 +102,11 @@ flowchart TD
 
 #### 서버 배포 (`deploy-server.yml`)
 
+`server-v*` 태그를 푸시할 때만 시작하며, 태그가 가리키는 커밋이 `main` 이력에 포함되어야 배포합니다. `main` 브랜치 푸시만으로는 배포하지 않습니다.
+
 ```mermaid
 flowchart TD
-    S1["main(server / infra)<br/>server-v* 태그"]
+    S1["server-v* 태그 푸시<br/>main 이력 확인"]
     S2["GitHub Runner<br/>테스트 / ARM64 빌드"]
     S3["GHCR<br/>이미지 푸시"]
     S4["OCI Runner<br/>이미지 pull / 배포"]
@@ -208,7 +210,7 @@ chmod 600 ~/dt-translator/infra/.env
    sudo usermod -aG docker "$USER"
    ```
 
-2. GitHub 리포지토리 `Settings → Actions → Runners → New self-hosted runner`에서 **Linux / ARM64** 선택 후 안내 명령으로 `~/actions-runner`에 설치·구성합니다(기본 라벨 `self-hosted`, `Linux`, `ARM64` 유지).
+2. GitHub 리포지토리 `Settings → Actions → Runners → New self-hosted runner`에서 **Linux / ARM64** 선택 후 안내 명령으로 `~/actions-runner`에 설치·구성합니다(기본 라벨 `self-hosted`, `Linux`, `ARM64` 유지). Node.js 24 기반 액션을 실행하려면 Actions Runner **v2.327.1 이상**이 필요합니다.
 3. `systemd` 서비스로 등록하고 시작합니다.
 
    ```bash
