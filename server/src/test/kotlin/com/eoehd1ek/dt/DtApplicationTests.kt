@@ -29,7 +29,7 @@ class DtApplicationTests {
 	fun prepareModel() {
 		Mockito.`when`(model.translate(Mockito.anyString(), Mockito.anyString())).thenAnswer { call ->
 			val batch = mapper.readTree(call.getArgument<String>(1))
-			val ids = batch.iterator().asSequence().map { it.path("id").longValue() }.toList()
+			val ids = batch.properties().map { it.key.toLong() }
 			calls.add(ids)
 			reply(ids)
 		}
@@ -80,11 +80,11 @@ class DtApplicationTests {
 		val batch = body(listOf(first, second))
 		reply = {
 			when (failure) {
-				"malformed" -> """[{"id":1,"text":"valid"},"""
-				"missing" -> """[{"id":1,"text":"valid"}]"""
-				"no-id" -> """[{"id":1,"text":"valid"},{"text":"unmatched"}]"""
-				"blank" -> """[{"id":1,"text":"valid"},{"id":2,"text":" "}]"""
-				"duplicate" -> """[{"id":1,"text":"valid"},{"id":1,"text":"repeated"}]"""
+				"malformed" -> """{"1":"valid","""
+				"missing" -> """{"1":"valid"}"""
+				"no-id" -> """{"1":"valid","abc":"unmatched"}"""
+				"blank" -> """{"1":"valid","2":" "}"""
+				"duplicate" -> """{"1":"valid","1":"repeated"}"""
 				"trailing" -> validReply(it) + " []"
 				else -> error("simulated upstream failure")
 			}
@@ -114,7 +114,7 @@ class DtApplicationTests {
 		assertEquals(listOf(listOf(1L)), calls)
 	}
 
-	private fun validReply(ids: List<Long>) = mapper.writeValueAsString(ids.map { TranslationMessage(it, "translation $it") })
+	private fun validReply(ids: List<Long>) = mapper.writeValueAsString(ids.associate { it.toString() to "translation $it" })
 
 	private fun body(messages: List<TranslationMessage>) =
 		mapper.writeValueAsString(TranslationRequest(TranslationMode.OCR, "auto", TargetLanguage.EN, messages))

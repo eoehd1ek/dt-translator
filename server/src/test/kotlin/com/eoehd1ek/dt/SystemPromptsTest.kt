@@ -31,6 +31,12 @@ class SystemPromptsTest {
 			assertTrue(suffix.startsWith(" ${target.code}"))
 			assertTrue(rule in suffix)
 			assertEquals(listOf(rule), expectedRules.values.filter { it in suffix })
+			assertSame(prompt, prompts.promptFor(target, "auto"))
+			assertTrue("Source language:" !in prompt)
+			val withSource = prompts.promptFor(target, "zh-CN")
+			assertSame(withSource, prompts.promptFor(target, "zh-CN"))
+			assertEquals(prefix, withSource.substringBefore("Target language:"))
+			assertTrue(withSource.endsWith("\nSource language: zh-CN"))
 		}
 		assertEquals(1, sharedPrefixes.size)
 	}

@@ -10,7 +10,11 @@ import jakarta.validation.constraints.Pattern
 import jakarta.validation.constraints.Size
 
 enum class TargetLanguage(@get:JsonValue val code: String, val glossaryKey: String) {
-	KO("ko", "ko"), EN("en", "en"), ZH_CN("zh-CN", "zh_cn"), ZH_TW("zh-TW", "zh_tw"), JA("ja", "ja")
+	KO("ko", "ko"), EN("en", "en"), ZH_CN("zh-CN", "zh_cn"), ZH_TW("zh-TW", "zh_tw"), JA("ja", "ja");
+
+	companion object {
+		fun fromCode(code: String): TargetLanguage? = entries.firstOrNull { it.code == code }
+	}
 }
 
 enum class TranslationMode { OCR, INPUT }

@@ -9,6 +9,7 @@ import org.yaml.snakeyaml.constructor.SafeConstructor
 @Component
 class SystemPrompts {
 	private val prompts: Map<TargetLanguage, String>
+	private val promptsWithSource: Map<Pair<TargetLanguage, String>, String>
 
 	init {
 		val yaml = Yaml(SafeConstructor(LoaderOptions().apply { isAllowDuplicateKeys = false }))
@@ -44,9 +45,20 @@ class SystemPrompts {
 				append(rules.requiredText("target_${target.glossaryKey}", "prompt_rules").trimEnd())
 			}
 		}
+		promptsWithSource = buildMap {
+			for (target in TargetLanguage.entries) {
+				val baseTargetPrompt = prompts.getValue(target)
+				for (source in TargetLanguage.entries) {
+					put(target to source.code, "$baseTargetPrompt\nSource language: ${source.code}")
+				}
+			}
+		}
 	}
 
 	operator fun get(target: TargetLanguage): String = prompts.getValue(target)
+
+	fun promptFor(target: TargetLanguage, source: String): String =
+		promptsWithSource[target to source] ?: prompts.getValue(target)
 
 	private fun Any?.asMapping(path: String): Map<*, *> =
 		this as? Map<*, *> ?: error("glossary.yml: $path must be a mapping")

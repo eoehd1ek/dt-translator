@@ -11,44 +11,79 @@ import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class TranslationServiceTest {
 	@Test
-	fun `normalizes OCR noise without losing meaningful punctuation or supplementary letters`() {
+	fun `normalizes OCR noise with lowercase folding without losing meaningful punctuation or supplementary letters`() {
 		val supplementaryLetter = String(Character.toChars(0x20000))
 		assertEquals("0941\u9732\u5A1C\u662F\u9ED1", normalizeText(" 09:41 \u9732\u5A1C\u662F\u9ED1... "))
-		assertEquals("A1?!~/", normalizeText(" \uFF21\uFF11\uFF1F\uFF01\uFF5E\uFF0F,\u3001\t"))
+		assertEquals("a1?!~/", normalizeText(" \uFF21\uFF11\uFF1F\uFF01\uFF5E\uFF0F,\u3001\t"))
+		assertEquals("gg", normalizeText("GG"))
 		assertEquals("\uAC00\u30AC$supplementaryLetter", normalizeText("\u1100\u1161\uFF76\uFF9E ($supplementaryLetter)"))
 		assertEquals("", normalizeText(" ... () , : \u0661"))
 	}
 
 	@Test
-	fun `only sends misses and rejoins hits in original request order`() {
+	fun `only sends misses in compact object format and rejoins hits in original request order`() {
 		val calls = mutableListOf<String>()
 		val replies = ArrayDeque(listOf(
-			"""[{"id":1,"text":"cached"}]""",
-			"```json\n[{\"id\":2,\"text\":\"middle\"},{\"id\":3,\"text\":\"first\"}]\n```",
-			"""[{"id":4,"text":"different language"}]""",
+			"""{"1":"cached"}""",
+			"```json\n{\"2\":\"middle\",\"3\":\"first\"}\n```",
+			"""{"4":"different language"}""",
 		))
 		val service = TranslationService(TranslationModel { prompt, json ->
 			assertTrue(prompt.contains("Target language: ${if (calls.size == 2) "ja" else "en"}"))
+			assertFalse(prompt.contains("Source language:"))
 			calls.add(json)
 			replies.removeFirst()
 		}, SystemPrompts(), JsonMapper.builder().build())
 
 		service.translate(request(TranslationMessage(1, " 09:41 Luna\uFF1F ")))
-		val batch = request(TranslationMessage(3, "Hi!"), TranslationMessage(4, "0941 Luna?"), TranslationMessage(2, "New."))
+		val batch = request(TranslationMessage(3, "Hi!"), TranslationMessage(4, "0941 luna?"), TranslationMessage(2, "New."))
 		val expected = listOf(TranslationMessage(3, "first"), TranslationMessage(4, "cached"), TranslationMessage(2, "middle"))
 		assertEquals(expected, service.translate(batch).translations)
 		assertEquals(expected, service.translate(batch).translations)
 		assertEquals("different language", service.translate(batch.copy(target = TargetLanguage.JA, messages = listOf(batch.messages[1])))
 			.translations.single().text)
 		assertEquals(listOf(
-			"[{\"id\":1,\"text\":\" 09:41 Luna\uFF1F \"}]",
-			"""[{"id":3,"text":"Hi!"},{"id":2,"text":"New."}]""",
-			"""[{"id":4,"text":"0941 Luna?"}]""",
+			"{\"1\":\" 09:41 Luna\uFF1F \"}",
+			"""{"3":"Hi!","2":"New."}""",
+			"""{"4":"0941 luna?"}""",
 		), calls)
+	}
+
+	@Test
+	fun `shares lowercase cache key while preserving original casing sent to model`() {
+		val calls = mutableListOf<String>()
+		val service = TranslationService(TranslationModel { _, json ->
+			calls.add(json)
+			"""{"1":"굿겜"}"""
+		}, SystemPrompts(), JsonMapper.builder().build())
+
+		assertEquals("굿겜", service.translate(
+			TranslationRequest(TranslationMode.OCR, "en", TargetLanguage.KO, listOf(TranslationMessage(1, "GG")))
+		).translations.single().text)
+		assertEquals("굿겜", service.translate(
+			TranslationRequest(TranslationMode.OCR, "en", TargetLanguage.KO, listOf(TranslationMessage(2, "gg")))
+		).translations.single().text)
+		assertEquals(listOf("""{"1":"GG"}"""), calls)
+	}
+
+	@Test
+	fun `passes source language hint to model without breaking auto mode`() {
+		val seenPrompts = mutableListOf<String>()
+		val service = TranslationService(TranslationModel { prompt, _ ->
+			seenPrompts.add(prompt)
+			"""{"1":"눈"}"""
+		}, SystemPrompts(), JsonMapper.builder().build())
+
+		service.translate(TranslationRequest(TranslationMode.OCR, "ja", TargetLanguage.KO, listOf(TranslationMessage(1, "雪"))))
+		service.translate(TranslationRequest(TranslationMode.OCR, "auto", TargetLanguage.EN, listOf(TranslationMessage(1, "雪"))))
+
+		assertTrue(seenPrompts[0].endsWith("\nSource language: ja"))
+		assertFalse("Source language:" in seenPrompts[1])
 	}
 
 	@Test
@@ -57,7 +92,7 @@ class TranslationServiceTest {
 		val calls = mutableListOf<String>()
 		val service = TranslationService(TranslationModel { _, json ->
 			calls.add(json)
-			"""[{"id":6,"text":"lol"}]"""
+			"""{"6":"lol"}"""
 		}, SystemPrompts(), mapper)
 
 		val response = service.translate(
@@ -84,7 +119,7 @@ class TranslationServiceTest {
 			),
 			response.translations,
 		)
-		assertEquals(listOf("""[{"id":6,"text":"ㅋㅋ"}]"""), calls)
+		assertEquals(listOf("""{"6":"ㅋㅋ"}"""), calls)
 
 		// Purely non-translatable batch makes zero upstream calls.
 		val pureSymbols = service.translate(request(TranslationMessage(10, "09:41"), TranslationMessage(11, "!")))
@@ -93,12 +128,122 @@ class TranslationServiceTest {
 	}
 
 	@Test
+	fun `bypasses model for messages already in KO or JA except Korean OCR correction candidates`() {
+		val calls = mutableListOf<String>()
+		val service = TranslationService(TranslationModel { _, json ->
+			calls.add(json)
+			when {
+				"연구실" in json -> """{"2":"연금실 갔어","3":"리엔 흑막?","4":"루나 굿겜"}"""
+				else -> """{"2":"ルナは黒"}"""
+			}
+		}, SystemPrompts(), JsonMapper.builder().build())
+
+		val koResponse = service.translate(
+			TranslationRequest(
+				TranslationMode.OCR,
+				"zh-CN",
+				TargetLanguage.KO,
+				listOf(
+					TranslationMessage(1, "09:41 나 보일러실이었음"),
+					TranslationMessage(2, "연구실 갔어"),
+					TranslationMessage(3, "리안 흑막?"),
+					TranslationMessage(4, "루나 gg"),
+					TranslationMessage(5, "ㅋㅋㅋ"),
+				),
+			),
+		)
+		assertEquals(
+			listOf(
+				TranslationMessage(1, "09:41 나 보일러실이었음"),
+				TranslationMessage(2, "연금실 갔어"),
+				TranslationMessage(3, "리엔 흑막?"),
+				TranslationMessage(4, "루나 굿겜"),
+				TranslationMessage(5, "ㅋㅋㅋ"),
+			),
+			koResponse.translations,
+		)
+
+		val jaResponse = service.translate(
+			TranslationRequest(
+				TranslationMode.OCR,
+				"zh-CN",
+				TargetLanguage.JA,
+				listOf(
+					TranslationMessage(1, "センターホールです"),
+					TranslationMessage(2, "露娜是黑"),
+					TranslationMessage(3, "ボイラー室にいた"),
+				),
+			),
+		)
+		assertEquals(
+			listOf(
+				TranslationMessage(1, "センターホールです"),
+				TranslationMessage(2, "ルナは黒"),
+				TranslationMessage(3, "ボイラー室にいた"),
+			),
+			jaResponse.translations,
+		)
+
+		assertEquals(
+			listOf(
+				"""{"2":"연구실 갔어","3":"리안 흑막?","4":"루나 gg"}""",
+				"""{"2":"露娜是黑"}""",
+			),
+			calls,
+		)
+		// ZH/EN are intentionally never bypassed as already-in-target.
+		assertFalse(isAlreadyInTargetLanguage("露娜是黑", TargetLanguage.ZH_CN))
+		assertFalse(isAlreadyInTargetLanguage("露娜是黑", TargetLanguage.ZH_TW))
+		assertFalse(isAlreadyInTargetLanguage("Luna is Shadow", TargetLanguage.EN))
+	}
+
+	@Test
+	fun `reverse-caches INPUT translations without overwriting existing entries`() {
+		val calls = mutableListOf<String>()
+		val service = TranslationService(TranslationModel { _, json ->
+			calls.add(json)
+			when (calls.size) {
+				1 -> """{"1":"我在锅炉房"}"""
+				2 -> """{"1":"보일러실임"}"""
+				else -> """{"1":"锅炉房"}"""
+			}
+		}, SystemPrompts(), JsonMapper.builder().build())
+
+		// 1) INPUT KO -> ZH_CN caches reverse ZH_CN -> KO
+		val sent = service.translate(
+			TranslationRequest(TranslationMode.INPUT, "ko", TargetLanguage.ZH_CN, listOf(TranslationMessage(1, "나 보일러실")))
+		)
+		assertEquals("我在锅炉房", sent.translations.single().text)
+
+		// Subsequent OCR ZH_CN -> KO hits reverse cache with zero model calls
+		val ocrEcho = service.translate(
+			TranslationRequest(TranslationMode.OCR, "zh-CN", TargetLanguage.KO, listOf(TranslationMessage(2, "我在锅炉房")))
+		)
+		assertEquals("나 보일러실", ocrEcho.translations.single().text)
+		assertEquals(1, calls.size)
+
+		// 2) Existing OCR translation is NOT overwritten by a later INPUT reverse-cache
+		val existingOcr = service.translate(
+			TranslationRequest(TranslationMode.OCR, "zh-CN", TargetLanguage.KO, listOf(TranslationMessage(1, "锅炉房")))
+		)
+		assertEquals("보일러실임", existingOcr.translations.single().text)
+		service.translate(
+			TranslationRequest(TranslationMode.INPUT, "ko", TargetLanguage.ZH_CN, listOf(TranslationMessage(1, "내 개인 표현")))
+		)
+		val preserved = service.translate(
+			TranslationRequest(TranslationMode.OCR, "zh-CN", TargetLanguage.KO, listOf(TranslationMessage(3, "锅炉房")))
+		)
+		assertEquals("보일러실임", preserved.translations.single().text)
+		assertEquals(3, calls.size)
+	}
+
+	@Test
 	fun `deduplicates identical normalized keys within a single batch`() {
 		val mapper = JsonMapper.builder().build()
 		val calls = mutableListOf<String>()
 		val service = TranslationService(TranslationModel { _, json ->
 			calls.add(json)
-			"""[{"id":1,"text":"Luna is killer"}]"""
+			"""{"1":"Luna is killer"}"""
 		}, SystemPrompts(), mapper)
 
 		val response = service.translate(
@@ -118,7 +263,7 @@ class TranslationServiceTest {
 			response.translations,
 		)
 		assertEquals(1, calls.size)
-		assertEquals("""[{"id":1,"text":" 09:41 露娜是黑... "}]""", calls.single())
+		assertEquals("""{"1":" 09:41 露娜是黑... "}""", calls.single())
 	}
 
 	@Test
@@ -132,11 +277,11 @@ class TranslationServiceTest {
 			leaderEntered.countDown()
 			assertTrue(releaseLeader.await(5, TimeUnit.SECONDS))
 			val batch = mapper.readTree(json)
-			mapper.writeValueAsString(
-				batch.iterator().asSequence()
-					.map { TranslationMessage(it.path("id").longValue(), "translated:${normalizeText(it.path("text").stringValue()!!)}") }
-					.toList(),
-			)
+			val out = linkedMapOf<String, String>()
+			for ((id, textNode) in batch.properties()) {
+				out[id] = "translated:${normalizeText(textNode.stringValue()!!)}"
+			}
+			mapper.writeValueAsString(out)
 		}, SystemPrompts(), mapper)
 
 		val variants = listOf(
@@ -197,7 +342,7 @@ class TranslationServiceTest {
 		val releaseFirst = CountDownLatch(1)
 		val service = TranslationService(TranslationModel { _, json ->
 			val batch = mapper.readTree(json)
-			val texts = batch.iterator().asSequence().map { it.path("text").stringValue()!! }.toList()
+			val texts = batch.properties().map { it.value.stringValue()!! }
 			sentBatches.add(texts)
 			if ("A" in texts) {
 				firstEntered.countDown()
@@ -205,11 +350,11 @@ class TranslationServiceTest {
 			} else {
 				secondEntered.countDown()
 			}
-			mapper.writeValueAsString(
-				batch.iterator().asSequence()
-					.map { TranslationMessage(it.path("id").longValue(), "tr-${it.path("text").stringValue()}") }
-					.toList(),
-			)
+			val out = linkedMapOf<String, String>()
+			for ((id, textNode) in batch.properties()) {
+				out[id] = "tr-${textNode.stringValue()}"
+			}
+			mapper.writeValueAsString(out)
 		}, SystemPrompts(), mapper)
 
 		val firstResult = AtomicReference<TranslationResponse>()
@@ -259,7 +404,7 @@ class TranslationServiceTest {
 				assertTrue(releaseLeader.await(5, TimeUnit.SECONDS))
 				error("upstream down")
 			}
-			"""[{"id":3,"text":"recovered"}]"""
+			"""{"3":"recovered"}"""
 		}, SystemPrompts(), mapper)
 
 		val leaderError = AtomicReference<Throwable>()
@@ -309,9 +454,9 @@ class TranslationServiceTest {
 			if (attempt.incrementAndGet() == 1) {
 				leaderEntered.countDown()
 				assertTrue(releaseLeader.await(5, TimeUnit.SECONDS))
-				"""[{"id":1,"text":" "}]"""
+				"""{"1":" "}"""
 			} else {
-				"""[{"id":3,"text":"valid"}]"""
+				"""{"3":"valid"}"""
 			}
 		}, SystemPrompts(), mapper)
 
@@ -341,6 +486,24 @@ class TranslationServiceTest {
 		assertEquals(HttpStatus.BAD_GATEWAY, (followerError.get() as? ResponseStatusException)?.statusCode)
 		assertEquals("valid", service.translate(request(TranslationMessage(3, "blank reply"))).translations.single().text)
 		assertEquals(2, attempt.get())
+	}
+
+	@Test
+	fun `rejects non-canonical id keys non-string values and array replies with 502`() {
+		val mapper = JsonMapper.builder().build()
+		val invalidReplies = listOf(
+			"""{"01":"padded"}""",
+			"""{"+1":"signed"}""",
+			"""{"1":123}""",
+			"""[{"id":1,"text":"array"}]""",
+		)
+		for (badReply in invalidReplies) {
+			val service = TranslationService(TranslationModel { _, _ -> badReply }, SystemPrompts(), mapper)
+			val ex = assertFailsWith<ResponseStatusException> {
+				service.translate(request(TranslationMessage(1, "hello")))
+			}
+			assertEquals(HttpStatus.BAD_GATEWAY, ex.statusCode)
+		}
 	}
 
 	private fun awaitState(thread: Thread, expected: Thread.State) {

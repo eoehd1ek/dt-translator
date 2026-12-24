@@ -16,12 +16,14 @@ import tools.jackson.databind.DeserializationFeature
 import tools.jackson.databind.ObjectMapper
 import java.text.Normalizer
 import java.time.Duration
+import java.util.Locale
 import java.util.concurrent.CancellationException
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutionException
 
 private val SLASH_COMMAND = Regex("^/[A-Za-z0-9_-]+$")
+private val KOREAN_OCR_CORRECTION_TOKENS = listOf("연구실", "리안")
 
 internal fun needsTranslation(text: String): Boolean {
 	val trimmed = text.trim()
@@ -29,8 +31,43 @@ internal fun needsTranslation(text: String): Boolean {
 	return trimmed.codePoints().anyMatch(Character::isLetter)
 }
 
+internal fun isAlreadyInTargetLanguage(text: String, target: TargetLanguage): Boolean {
+	val trimmed = text.trim()
+	if (trimmed.isEmpty()) return false
+	return when (target) {
+		TargetLanguage.KO -> {
+			var hasHangul = false
+			var index = 0
+			while (index < trimmed.length) {
+				val cp = trimmed.codePointAt(index)
+				index += Character.charCount(cp)
+				if (!Character.isLetter(cp)) continue
+				if (Character.UnicodeScript.of(cp) != Character.UnicodeScript.HANGUL) return false
+				hasHangul = true
+			}
+			hasHangul && KOREAN_OCR_CORRECTION_TOKENS.none { it in trimmed }
+		}
+		TargetLanguage.JA -> {
+			var hasKana = false
+			var index = 0
+			while (index < trimmed.length) {
+				val cp = trimmed.codePointAt(index)
+				index += Character.charCount(cp)
+				if (!Character.isLetter(cp)) continue
+				when (Character.UnicodeScript.of(cp)) {
+					Character.UnicodeScript.HIRAGANA, Character.UnicodeScript.KATAKANA -> hasKana = true
+					Character.UnicodeScript.HAN, Character.UnicodeScript.COMMON -> Unit
+					else -> return false
+				}
+			}
+			hasKana
+		}
+		TargetLanguage.EN, TargetLanguage.ZH_CN, TargetLanguage.ZH_TW -> false
+	}
+}
+
 internal fun normalizeText(text: String): String = buildString {
-	Normalizer.normalize(text.trim(), Normalizer.Form.NFKC).codePoints().forEach { codePoint ->
+	Normalizer.normalize(text.trim(), Normalizer.Form.NFKC).lowercase(Locale.ROOT).codePoints().forEach { codePoint ->
 		val keep = when (codePoint) {
 			'?'.code, '!'.code, '~'.code, '/'.code, in '0'.code..'9'.code -> true
 			else -> Character.isLetter(codePoint)
@@ -81,7 +118,7 @@ class TranslationService(
 	private val mapper: ObjectMapper,
 ) {
 	private data class CacheKey(val target: TargetLanguage, val normalizedText: String)
-	private data class OwnedMiss(val id: Long, val key: CacheKey, val future: CompletableFuture<String>)
+	private data class OwnedMiss(val id: Long, val key: CacheKey, val originalText: String, val future: CompletableFuture<String>)
 
 	private val cache = Caffeine.newBuilder()
 		.maximumSize(10_000)
@@ -99,10 +136,15 @@ class TranslationService(
 		val ownedMessages = mutableListOf<TranslationMessage>()
 		val ownedMisses = mutableListOf<OwnedMiss>()
 		val awaited = mutableMapOf<Long, CompletableFuture<String>>()
+		val reverseTarget = if (request.mode == TranslationMode.INPUT) {
+			TargetLanguage.fromCode(request.source)?.takeIf { it != request.target }
+		} else {
+			null
+		}
 
 		try {
 			for (message in request.messages) {
-				if (!needsTranslation(message.text)) {
+				if (!needsTranslation(message.text) || isAlreadyInTargetLanguage(message.text, request.target)) {
 					hits[message.id] = message.text.trim()
 					continue
 				}
@@ -115,6 +157,7 @@ class TranslationService(
 				val cached = cache.getIfPresent(key)
 				if (cached != null) {
 					hits[message.id] = cached
+					cacheReverseIfAbsent(reverseTarget, cached, message.text)
 					continue
 				}
 				val candidate = CompletableFuture<String>()
@@ -123,7 +166,7 @@ class TranslationService(
 					awaited[message.id] = existing
 					continue
 				}
-				val owned = OwnedMiss(message.id, key, candidate)
+				val owned = OwnedMiss(message.id, key, message.text.trim(), candidate)
 				ownedMisses.add(owned)
 				// Double-check cache in case a concurrent leader populated cache and evicted inFlight
 				// between our initial cache lookup and putIfAbsent.
@@ -133,14 +176,19 @@ class TranslationService(
 					candidate.complete(raced)
 					ownedMisses.removeLast()
 					hits[message.id] = raced
+					cacheReverseIfAbsent(reverseTarget, raced, message.text)
 				} else {
 					ownedMessages.add(message)
 				}
 			}
 
 			if (ownedMessages.isNotEmpty()) {
-				val userJson = mapper.writeValueAsString(ownedMessages)
-				val systemPrompt = prompts[request.target]
+				val payload = linkedMapOf<String, String>()
+				for (message in ownedMessages) {
+					payload[message.id.toString()] = message.text
+				}
+				val userJson = mapper.writeValueAsString(payload)
+				val systemPrompt = prompts.promptFor(request.target, request.source)
 				val raw = try {
 					model.translate(systemPrompt, userJson)
 				} catch (_: RuntimeException) {
@@ -152,6 +200,7 @@ class TranslationService(
 				for (owned in ownedMisses) {
 					val translated = translations.getValue(owned.id)
 					cache.put(owned.key, translated)
+					cacheReverseIfAbsent(reverseTarget, translated, owned.originalText)
 					inFlight.remove(owned.key, owned.future)
 					owned.future.complete(translated)
 				}
@@ -174,6 +223,14 @@ class TranslationService(
 		return TranslationResponse(request.messages.map { TranslationMessage(it.id, hits.getValue(it.id)) })
 	}
 
+	private fun cacheReverseIfAbsent(reverseTarget: TargetLanguage?, translated: String, original: String) {
+		if (reverseTarget == null || !needsTranslation(translated)) return
+		val reverseNormalized = normalizeText(translated)
+		if (reverseNormalized.isNotEmpty()) {
+			cache.asMap().putIfAbsent(CacheKey(reverseTarget, reverseNormalized), original.trim())
+		}
+	}
+
 	private fun awaitTranslation(future: CompletableFuture<String>): String = try {
 		future.get()
 	} catch (_: InterruptedException) {
@@ -193,14 +250,13 @@ class TranslationService(
 		} catch (_: JacksonException) {
 			throw badGateway()
 		}
-		if (!entries.isArray || entries.size() != expectedIds.size) throw badGateway()
+		if (!entries.isObject || entries.size() != expectedIds.size) throw badGateway()
 		val translations = mutableMapOf<Long, String>()
-		for (entry in entries) {
-			val idNode = entry.path("id")
-			val text = entry.path("text").stringValue()
-			if (!idNode.isIntegralNumber || !idNode.canConvertToLong() || text.isNullOrBlank()) throw badGateway()
-			val id = idNode.longValue()
-			if (id !in expectedIds || translations.put(id, text) != null) throw badGateway()
+		for ((rawId, valueNode) in entries.properties()) {
+			val id = rawId.toLongOrNull()?.takeIf { it.toString() == rawId } ?: throw badGateway()
+			if (!valueNode.isString) throw badGateway()
+			val text = valueNode.stringValue()
+			if (text.isNullOrBlank() || id !in expectedIds || translations.put(id, text) != null) throw badGateway()
 		}
 		return translations
 	}
