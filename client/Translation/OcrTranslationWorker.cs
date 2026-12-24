@@ -34,7 +34,7 @@ internal sealed class OcrTranslationWorker(ProxyApiClient proxy, LruTranslationC
                 if (_clock.GetElapsedTime(timestamp) >= FailureHold)
                     _failedAt.Remove(key);
 
-            if (readLatestFrame()?.Lines.Any(IsEligible) != true)
+            if (readLatestFrame() is not { } latest || !latest.Lines.Any(line => IsEligible(line, latest.TargetLanguage)))
                 continue;
 
             var sent = new Dictionary<long, TranslationKey>();
@@ -48,7 +48,7 @@ internal sealed class OcrTranslationWorker(ProxyApiClient proxy, LruTranslationC
                 foreach (var (id, text) in result)
                     cache.Put(sent[id], text);
                 log($"Proxy translated {result.Count} line(s).");
-                if (readLatestFrame()?.Lines.Any(IsEligible) == true)
+                if (readLatestFrame() is { } next && next.Lines.Any(line => IsEligible(line, next.TargetLanguage)))
                     NotifyFrame();
             }
             catch (ProxyApiException ex)
@@ -87,7 +87,7 @@ internal sealed class OcrTranslationWorker(ProxyApiClient proxy, LruTranslationC
         int characters = 0;
         foreach (var line in frame.Lines)
         {
-            if (characters + line.CharacterCount > MaxBatchCharacters || !IsEligible(line) || !selected.Add(line.Key))
+            if (characters + line.CharacterCount > MaxBatchCharacters || !IsEligible(line, frame.TargetLanguage) || !selected.Add(line.Key))
                 continue;
             long id = messages.Count + 1;
             sent.Add(id, line.Key);
@@ -99,6 +99,9 @@ internal sealed class OcrTranslationWorker(ProxyApiClient proxy, LruTranslationC
         return messages.Count == 0 ? null : new TranslationRequest("OCR", frame.SourceLanguage, frame.TargetLanguage, messages);
     }
 
-    private bool IsEligible(OcrLine line) => (!_failedAt.TryGetValue(line.Key, out var timestamp)
-        || _clock.GetElapsedTime(timestamp) >= FailureHold) && !cache.TryGet(line.Key, out _);
+    private bool IsEligible(OcrLine line, string targetLanguage) =>
+        !TranslationFilter.ShouldBypass(line.Text, targetLanguage)
+        && (!_failedAt.TryGetValue(line.Key, out var timestamp)
+            || _clock.GetElapsedTime(timestamp) >= FailureHold)
+        && !cache.TryGet(line.Key, out _);
 }

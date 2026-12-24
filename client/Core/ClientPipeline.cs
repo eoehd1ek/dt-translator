@@ -52,12 +52,12 @@ internal sealed class ClientPipeline(ClientSettings settings, TranslationLanguag
 
         var frame = Volatile.Read(ref _frame);
         OverlayBlock[] blocks = frame?.Game == game && ReferenceEquals(frame.Mode, mode)
-            ? BuildOverlayBlocks(frame.Batch.Lines)
+            ? BuildOverlayBlocks(frame.Batch.Lines, frame.Batch.TargetLanguage)
             : [];
         return new OverlayFrame(viewport, blocks, proxy is not null, Paused: false);
     }
 
-    private OverlayBlock[] BuildOverlayBlocks(IReadOnlyList<OcrLine> lines)
+    private OverlayBlock[] BuildOverlayBlocks(IReadOnlyList<OcrLine> lines, string targetLanguage)
     {
         var blocks = new List<OverlayBlock>(lines.Count);
         string? pendingSpeaker = null;
@@ -75,6 +75,11 @@ internal sealed class ClientPipeline(ClientSettings settings, TranslationLanguag
             {
                 var speaker = string.IsNullOrWhiteSpace(pendingSpeaker) ? null : pendingSpeaker;
                 blocks.Add(new OverlayBlock(line.Bounds, translatedMsg, speaker));
+            }
+            else if (TranslationFilter.ShouldBypass(line.Text, targetLanguage))
+            {
+                var speaker = string.IsNullOrWhiteSpace(pendingSpeaker) ? null : pendingSpeaker;
+                blocks.Add(new OverlayBlock(line.Bounds, line.Text, speaker));
             }
             pendingSpeaker = null;
         }

@@ -46,4 +46,21 @@ internal sealed class LruTranslationCache
             _entries.Add(key, _recency.AddFirst((key, text)));
         }
     }
+
+    public bool PutIfAbsent(TranslationKey key, string text)
+    {
+        lock (_gate)
+        {
+            if (_entries.ContainsKey(key))
+                return false;
+
+            if (_entries.Count == Capacity)
+            {
+                _entries.Remove(_recency.Last!.Value.Key);
+                _recency.RemoveLast();
+            }
+            _entries.Add(key, _recency.AddFirst((key, text)));
+            return true;
+        }
+    }
 }
