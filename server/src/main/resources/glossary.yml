@@ -34,7 +34,7 @@ locations:
   - { ko: "연금실", en: "Alchemist Room", zh: "炼金室", ja: "錬金室", note: "Fix Korean OCR typo '연구실'->'연금실'." }
   - { ko: "배양실", en: "Incubation Room", zh: "培养室", ja: "培養室" }
   - { ko: "교실", en: "Classroom", zh: "教室", ja: "教室" }
-  - { ko: "보일러실", en: "Boiler Room", zh: "锅炉房", ja: "ボイラー室" }
+  - { ko: "보일러실 / 보일러", en: "Boiler Room", zh: "锅炉房 / 锅炉", ja: "ボイラー室" }
   - { ko: "소독실A", en: "Decon Room A", zh: "消毒室A / A消毒", ja: "消毒室A" }
   - { ko: "소독실B", en: "Decon Room B", zh: "消毒室B / B消毒", ja: "消毒室B" }
   - { ko: "수술실", en: "Operating Room", zh: "手术室", ja: "手術室" }
@@ -61,21 +61,19 @@ terms:
   - { ko: "데들리 트릭 / 데트", en: "Deadly Trick", zh: "Deadly Trick", ja: "デッドリートリック / Deadly Trick" }
   - { ko: "화이트", en: "White", zh: "白 / 白方 / 好人", ja: "ホワイト / 白" }
   - { ko: "블랙", en: "Shadow", zh: "黑 / 黑方 / 狼 / 凶手 / 刀", ja: "ブラック / 黒 / 犯人", note: "Chinese '刀' means weapon, killer ('找刀'), or kill ('刀了') by context." }
-  - { ko: "흑막", en: "Mastermind", zh: "黑幕", ja: "黒幕" }
-  - { ko: "흑막 투표소", en: "Voting Booth / Voting Station", zh: "黑幕投票站 / 投票站", ja: "黒幕投票所 / 投票所" }
+  - { ko: "흑막", en: "Mastermind / MM", zh: "黑幕", ja: "黒幕" }
   - { ko: "탈출 페이즈", en: "Escape Phase", zh: "逃脱阶段", ja: "脱出フェーズ" }
   - { ko: "학급 활동", en: "Class Activities", zh: "班级活动 / 做任务", ja: "学級活動" }
   - { ko: "탈출 게이지", en: "Escape Gauge", zh: "逃脱进度条", ja: "脱出ゲージ" }
-  - { ko: "잠식 게이지", en: "Corruption Gauge", zh: "侵蚀槽 / 侵蚀条", ja: "浸食ゲージ" }
   - { ko: "조사 페이즈", en: "Investigation Phase", zh: "调查阶段", ja: "調査フェーズ / 捜査フェーズ" }
   - { ko: "학급 재판", en: "Class Trial", zh: "学级裁判 / 审判阶段", ja: "学級裁判" }
   - { ko: "처형", en: "Execution", zh: "处决", ja: "処刑" }
-  - { ko: "단상", en: "Podium", zh: "讲台", ja: "演壇" }
+  - { ko: "단상", en: "Podium", zh: "讲台 / 台上", ja: "演壇" }
   - { ko: "발표 / 브리핑", en: "Present / Briefing", zh: "发表", ja: "発表" }
   - { ko: "추방 투표", en: "Vote to Expel", zh: "投票驱逐", ja: "追放に投票" }
+  - { ko: "논의 연장 / 연장", en: "Extend", zh: "延长", ja: "延長" }
   - { ko: "투표", en: "Vote", zh: "投票", ja: "投票" }
-  - { ko: "스킵", en: "Skip", zh: "跳过 / 弃票", ja: "スキップ" }
-  - { ko: "위장 투표", en: "Fake Vote", zh: "伪装投票", ja: "偽装投票" }
+  - { ko: "스킵", en: "Skip", zh: "跳过 / 弃票 / 过", ja: "スキップ" }
 
   # [Mechanics & Objects]
   - { ko: "태블릿", en: "Tablet", zh: "平板", ja: "タブレット" }
@@ -84,21 +82,20 @@ terms:
   - { ko: "타임라인", en: "Timeline", zh: "时间线", ja: "タイムライン" }
   - { ko: "틱 / 갱신 맞추기", en: "Tick / Time Sync", zh: "卡点 / 卡时间 / 读秒", ja: "更新タイミング / 秒数合わせ", note: "Timing an action to record ticks; distinguish '卡点' from '卡了' (lag)." }
   - { ko: "실루엣", en: "Silhouette", zh: "剪影", ja: "シルエット" }
-  - { ko: "실루엣 제거", en: "Remove Silhouette", zh: "移除剪影", ja: "シルエット削除" }
+  - { ko: "실루엣 제거", en: "Remove Silhouette", zh: "移除剪影 / 删剪影", ja: "シルエット削除" }
   - { ko: "사진", en: "Photo", zh: "照片", ja: "写真" }
   - { ko: "실루엣 위조", en: "Forge Silhouette", zh: "伪造剪影", ja: "シルエット偽装" }
   - { ko: "명제", en: "Statement", zh: "命题", ja: "命題" }
   - { ko: "단서", en: "Clue", zh: "线索", ja: "手がかり" }
-  - { ko: "단서 조작", en: "Clue Manipulation", zh: "线索篡改", ja: "手がかり操作" }
+  - { ko: "단서 조작", en: "Clue Manipulation", zh: "线索篡改 / 假线索", ja: "手がかり操作 / 手がかり捏造" }
   - { ko: "거짓 명제", en: "False Statement", zh: "虚假命题", ja: "偽の命題" }
   - { ko: "위증", en: "Perjury", zh: "伪证", ja: "偽証" }
   - { ko: "증거 인멸", en: "Destroy Evidence", zh: "销毁证据 / 毁证", ja: "証拠隠滅" }
   - { ko: "단서 모호화", en: "Obscure Clues", zh: "模糊线索", ja: "手がかりの曖昧化" }
-  - { ko: "전류 차단기 / 두꺼비집", en: "Circuit Breaker", zh: "断路器 / 电箱", ja: "電流遮断機 / ブレーカー" }
+  - { ko: "전류 차단기 / 퓨즈박스 / 배전반 / 두꺼비집", en: "Circuit Breaker / Fuse Box", zh: "断路器 / 电箱 / 保险盒", ja: "電流遮断機 / ブレーカー" }
   - { ko: "전력 차단 / 정전", en: "Power Disruption / Blackout", zh: "切断电源 / 拉电 / 断电", ja: "電力遮断 / 停電" }
   - { ko: "전기 수리", en: "Repair Power", zh: "修电", ja: "電力修理" }
   - { ko: "방해공작", en: "Sabotage", zh: "妨碍工作 / 破坏", ja: "妨害工作" }
-  - { ko: "감염", en: "Infect", zh: "感染", ja: "感染" }
   - { ko: "킬 직후 정전", en: "Kill into Blackout", zh: "刀完拉电 / 秒拉电", ja: "キル即停電" }
   - { ko: "무전", en: "Radio", zh: "无线电 / 对讲机", ja: "無線" }
   - { ko: "통신기", en: "Transmitter", zh: "通信器", ja: "通信機" }
@@ -118,16 +115,17 @@ terms:
   - { ko: "블랙홀", en: "Black Hole", zh: "黑洞", ja: "ブラックホール" }
   - { ko: "포탈", en: "Portal", zh: "传送门", ja: "ポータル" }
   - { ko: "스캐너", en: "Scanner", zh: "扫描", ja: "スキャン" }
-  - { ko: "캐비닛", en: "Cabinet", zh: "柜子 / 储物柜 / 置物櫃", ja: "キャビネット / ロッカー" }
-  - { ko: "벤트", en: "Vent", zh: "通风管 / 管道", ja: "ベント" }
+  - { ko: "캐비닛 / 사물함", en: "Cabinet", zh: "柜子 / 储物柜 / 置物櫃", ja: "キャビネット / ロッカー" }
   - { ko: "분신", en: "Clone", zh: "分身", ja: "分身" }
   - { ko: "벤자민", en: "Benjamin", zh: "本杰明 / 班傑明", ja: "ベンジャミン" }
   - { ko: "에테르 음료", en: "Ether Drink", zh: "以太饮料", ja: "エーテル飲料" }
   - { ko: "비약", en: "Elixir", zh: "秘药", ja: "秘薬" }
+  - { ko: "시약", en: "Reagent", zh: "试剂", ja: "試薬" }
   - { ko: "멸균 스프레이", en: "Sterile Spray", zh: "杀菌喷雾", ja: "殺菌スプレー" }
   - { ko: "배터리", en: "Battery", zh: "电池", ja: "バッテリー" }
   - { ko: "냉각수", en: "Coolant", zh: "冷却液", ja: "冷却水" }
   - { ko: "인체모형 / 마네킹", en: "Mannequin", zh: "人体模型", ja: "人体模型 / マネキン" }
+  - { ko: "룬", en: "Rune", zh: "符文", ja: "ルーン" }
 
   # [Deduction & Lobby Slang]
   - { ko: "확백", en: "Confirmed White / Hard Clear", zh: "铁白", ja: "白確" }
