@@ -13,92 +13,89 @@ prompt_rules:
   target_ja: "일본 온라인 추리 로비 분위기에 맞게 간결하고 정중한 구어체(〜です/〜ます 또는 짧은 명사형 종결)로 번역하세요."
 
 characters:
-  - { ko: "루나", en: "Luna", zh_cn: "露娜", zh_tw: "露娜", ja: "ルナ", note: "특수 능력: 평소 살해당하지 않으나 전력 차단 및 데들리 트릭으로 무효화됨" }
-  - { ko: "노엘", en: "Noel", zh_cn: "诺埃尔", zh_tw: "諾埃爾", ja: "ノエル", note: "특수 능력: 가장 먼 플레이어 위치로 순간이동(교환)" }
-  - { ko: "리엔", en: "Lian", zh_cn: "连", zh_tw: "連", ja: "リエン", note: "한국어 OCR/오타 '리안'을 '리엔'으로 보정. 중국어 '连/連'은 조사('~조차')가 아닌 캐릭터명일 수 있으니 문맥 확인. 능력: 사망 알림(영혼 감지)" }
-  - { ko: "슈란", en: "Shuran", zh_cn: "书澜", zh_tw: "書瀾", ja: "シュラン", note: "'서란' 직역 금지(영문 Shulan 표기도 인식). 특수 능력 [옮겨담기(Move It Over/移し替え)]: 분신(分身) 생성 및 위치 교환" }
-  - { ko: "릴리아나", en: "Liliana", zh_cn: "莉莉安娜", zh_tw: "莉莉安娜", ja: "リリアナ", note: "특수 능력: 짧은 도약/대시" }
-  - { ko: "린", en: "Rin", zh_cn: "凛", zh_tw: "凛", ja: "リン", note: "특수 능력 소환물: 감시 집사 벤자민(本杰明/ベンジャミン)" }
-  - { ko: "제레미", en: "Jeremy", zh_cn: "杰里米", zh_tw: "傑里米", ja: "ジェレミー", note: "특수 능력: 연결된 캐비닛 간 순간이동" }
-  - { ko: "하성", en: "Hasung", zh_cn: "夏诚", zh_tw: "夏誠", ja: "ハスン", note: "'하순'이나 '샤청'으로 오역 금지. 특수 능력: 스태미너 증가(RUSH)" }
-  - { ko: "카호", en: "Kaho", zh_cn: "华帆", zh_tw: "華帆", ja: "かほ", note: "'화범/화판' 직역 금지, 히라가나 'かほ'를 일반 단어로 오역 금지. 특수 능력: 대상 연결(지도 위치 표시)" }
-  - { ko: "미유키", en: "Miyuki", zh_cn: "美幸", zh_tw: "美幸", ja: "みゆき", note: "'미행' 직역 금지, 히라가나 'みゆき'를 인명으로 인식. 특수 능력: 빠른 조사" }
-  - { ko: "설", en: "Seol", zh_cn: "雪", zh_tw: "雪", ja: "ソル", note: "인명임(날씨 '눈'으로 오역 금지). 특수 능력: 시간 정지(时停/時間停止)" }
-  - { ko: "루이스", en: "Louis", zh_cn: "路易斯", zh_tw: "路易斯", ja: "ルイス", note: "특수 능력: 미끼 함정(지정 대상 사망 시 교내 경보)" }
-  - { ko: "소이", en: "Soi", zh_cn: "素伊", zh_tw: "素伊", ja: "ソイ", note: "특수 능력: 근처 플레이어 능력 복사(룰 브레이커)" }
-  - { ko: "메델린", en: "Madeline", zh_cn: "梅德琳", zh_tw: "梅德琳", ja: "マデリン", note: "진행 측 비플레이어블 캐릭터(흑막 처형 연출 등에 등장). 인게임 다국어 철자 대조 권장" }
+  - { ko: "루나", en: "Luna", zh_cn: "露娜", zh_tw: "露娜", ja: "ルナ" }
+  - { ko: "노엘", en: "Noel", zh_cn: "诺埃尔", zh_tw: "諾埃爾", ja: "ノエル" }
+  - { ko: "리엔", en: "Lian", zh_cn: "连", zh_tw: "連", ja: "リエン", note: "OCR 오타 '리안'→'리엔' 보정. 중국어 '连/連'은 조사('~조차')가 아닌 인명일 수 있음" }
+  - { ko: "슈란", en: "Shulan", zh_cn: "书澜", zh_tw: "書瀾", ja: "シュラン", note: "'서란' 직역 금지(Shuran 오표기도 인식). 스킬: 옮겨담기(Move It Over/挪过去/移し替え)" }
+  - { ko: "릴리아나", en: "Liliana", zh_cn: "莉莉安娜", zh_tw: "莉莉安娜", ja: "リリアナ", note: "영문 약칭 'Lily'도 인명" }
+  - { ko: "린", en: "Rin", zh_cn: "凛", zh_tw: "凛", ja: "リン", note: "소환 집사: 벤자민(Benjamin/本杰明/班傑明/ベンジャミン). 스킬 중문 '玛丽安娜'" }
+  - { ko: "제레미", en: "Jeremy", zh_cn: "杰里米", zh_tw: "傑里米", ja: "ジェレミー" }
+  - { ko: "하성", en: "Hasung", zh_cn: "夏诚", zh_tw: "夏誠", ja: "ハスン", note: "'하순/샤청' 오역 금지" }
+  - { ko: "카호", en: "Kaho", zh_cn: "华帆", zh_tw: "華帆", ja: "かほ", note: "'화범/화판' 직역 금지, 히라가나 'かほ' 인명" }
+  - { ko: "미유키", en: "Miyuki", zh_cn: "美幸", zh_tw: "美幸", ja: "みゆき", note: "'미행' 직역 금지, 히라가나 'みゆき' 인명" }
+  - { ko: "설", en: "Seol", zh_cn: "雪", zh_tw: "雪", ja: "ソル", note: "중국어 '雪'는 인명 '설'(날씨 '눈' 오역 금지). 일본어 인명은 'ソル'" }
+  - { ko: "루이스", en: "Louis", zh_cn: "路易斯", zh_tw: "路易斯", ja: "ルイス" }
+  - { ko: "소이", en: "Soi", zh_cn: "素伊", zh_tw: "素伊", ja: "ソイ" }
+  - { ko: "메델린", en: "Madeline", zh_cn: "梅德琳", zh_tw: "梅德琳", ja: "メデリン" }
 
 locations:
-  # 인게임 언어팩 문자열 및 신규 구역 업데이트와 최종 대조 권장
-  # 좌측 구역
-  - { ko: "창고", en: "Storage / Warehouse", zh_cn: "仓库", zh_tw: "倉庫", ja: "倉庫", note: "좌상단 일반 창고('체육창고'와 구분). 전력 차단 인접" }
-  - { ko: "도서관", en: "Library", zh_cn: "图书馆", zh_tw: "圖書館", ja: "図書館 / 図書室", note: "내부 포탈 존재" }
-  - { ko: "연금실", en: "Alchemy Room", zh_cn: "炼金室 / 炼金房", zh_tw: "煉金室", ja: "錬金室", note: "한국어 OCR에서 '연구실'로 오인식될 수 있음" }
-  # 좌중앙 구역
-  - { ko: "배양실", en: "Culture Room / Incubation Room", zh_cn: "培养室", zh_tw: "培養室", ja: "培養室" }
+  # 공식 인게임 구역명 기준 (복도는 '~ 복도 / ~ Corridor / ~走廊 / ~廊下' 패턴)
+  - { ko: "창고", en: "Storage Room", zh_cn: "仓库", zh_tw: "倉庫", ja: "倉庫", note: "'체육창고'와 구분" }
+  - { ko: "도서관", en: "Library", zh_cn: "图书馆", zh_tw: "圖書館", ja: "図書館" }
+  - { ko: "연금실", en: "Alchemist Room", zh_cn: "炼金室", zh_tw: "煉金室", ja: "錬金室", note: "한국어 OCR 오인식 '연구실' 보정" }
+  - { ko: "배양실", en: "Incubation Room", zh_cn: "培养室", zh_tw: "培養室", ja: "培養室" }
   - { ko: "교실", en: "Classroom", zh_cn: "教室", zh_tw: "教室", ja: "教室" }
-  - { ko: "보일러실", en: "Boiler Room", zh_cn: "锅炉房 / 锅炉室", zh_tw: "鍋爐房 / 鍋爐室", ja: "ボイラー室", note: "전력 차단 포인트 인접" }
-  - { ko: "소독실A", en: "Disinfection Room A / Decontamination A", zh_cn: "消毒室A / A消毒", zh_tw: "消毒室A", ja: "消毒室A" }
-  - { ko: "수술실", en: "Operating Room / Surgery Room", zh_cn: "手术室", zh_tw: "手術室", ja: "手術室" }
-  # 중앙 구역
-  - { ko: "체육창고", en: "Gym Storage / PE Storage", zh_cn: "体育仓库 / 体仓", zh_tw: "體育倉庫", ja: "体育倉庫", note: "한국어 '체창', 중국어 '体仓' 약칭 자주 사용. 전력 차단 포인트 인접" }
-  - { ko: "중앙 홀", en: "Central Hall / Main Hall", zh_cn: "中央大厅 / 中厅 / 大厅", zh_tw: "中央大廳 / 大廳", ja: "中央ホール" }
-  - { ko: "검사실", en: "Examination Room / Inspection Room", zh_cn: "检查室 / 检验室", zh_tw: "檢查室 / 檢驗室", ja: "検査室" }
-  - { ko: "소독실B", en: "Disinfection Room B / Decontamination B", zh_cn: "消毒室B / B消毒", zh_tw: "消毒室B", ja: "消毒室B" }
-  # 우중앙 구역
-  - { ko: "광산", en: "Mine", zh_cn: "矿山 / 矿区 / 矿洞", zh_tw: "礦山 / 礦區", ja: "鉱山", note: "채광기 위치" }
-  - { ko: "과학실", en: "Science Room / Science Lab", zh_cn: "科学室 / 实验室", zh_tw: "科學室 / 實驗室", ja: "科学室 / 理科室" }
-  - { ko: "터널", en: "Tunnel", zh_cn: "隧道 / 通道", zh_tw: "隧道 / 通道", ja: "トンネル" }
+  - { ko: "보일러실", en: "Boiler Room", zh_cn: "锅炉房", zh_tw: "鍋爐房", ja: "ボイラー室" }
+  - { ko: "소독실A", en: "Decon Room A", zh_cn: "消毒室A / A消毒", zh_tw: "消毒室A", ja: "消毒室A" }
+  - { ko: "소독실B", en: "Decon Room B", zh_cn: "消毒室B / B消毒", zh_tw: "消毒室B", ja: "消毒室B" }
+  - { ko: "수술실", en: "Operating Room", zh_cn: "手术室", zh_tw: "手術室", ja: "手術室" }
+  - { ko: "체육창고", en: "Gym Storage", zh_cn: "体育仓库 / 体仓", zh_tw: "體育倉庫", ja: "体育倉庫", note: "약칭: 체창/体仓" }
+  - { ko: "체육창고 외곽", en: "Gym Storage Outer Area", zh_cn: "体育仓库外围", zh_tw: "體育倉庫外圍", ja: "体育倉庫の外れ" }
+  - { ko: "중앙 홀", en: "Central Hall", zh_cn: "中央大厅 / 中厅", zh_tw: "中央大廳", ja: "センターホール" }
+  - { ko: "검사실", en: "Bio Lab", zh_cn: "检查室", zh_tw: "檢查室", ja: "検査室" }
+  - { ko: "광산", en: "Mine", zh_cn: "矿山 / 矿区", zh_tw: "礦山 / 礦區", ja: "鉱山" }
+  - { ko: "광산 외곽", en: "Mine Outer Area", zh_cn: "矿山外围", zh_tw: "礦山外圍", ja: "鉱山の外れ" }
+  - { ko: "과학실", en: "Science Room", zh_cn: "科学室", zh_tw: "科學室", ja: "理科室" }
+  - { ko: "터널", en: "Tunnel", zh_cn: "隧道", zh_tw: "隧道", ja: "トンネル" }
   - { ko: "과학 홀", en: "Science Hall", zh_cn: "科学大厅 / 科学厅", zh_tw: "科學大廳", ja: "科学ホール" }
-  - { ko: "방송실", en: "Broadcasting Room", zh_cn: "广播室 / 放送室", zh_tw: "廣播室", ja: "放送室" }
-  # 우측 구역, 야외 및 공통 통로
-  - { ko: "정원 / 연못", en: "Garden / Courtyard / Pond", zh_cn: "花园 / 庭院 / 池塘", zh_tw: "花園 / 庭院 / 池塘", ja: "庭園 / 中庭 / 池", note: "연못(池) 구역 데들리 트릭 발동 가능" }
-  - { ko: "컴퓨터실", en: "Computer Room / PC Room", zh_cn: "电脑室 / 计算机室 / 机房", zh_tw: "電腦室 / 計算機室", ja: "コンピューター室 / PC室", note: "한국어 '컴실', 중국어 '机房' 약칭 사용" }
-  - { ko: "자재실", en: "Materials Room / Supply Room", zh_cn: "资材室 / 材料室", zh_tw: "資材室 / 材料室", ja: "資材室" }
-  - { ko: "복도(통로)", en: "Corridor / Hallway", zh_cn: "走廊 / 过道", zh_tw: "走廊 / 過道", ja: "廊下 / 通路" }
+  - { ko: "방송실", en: "Broadcast Room", zh_cn: "广播室", zh_tw: "廣播室", ja: "放送室" }
+  - { ko: "정원 / 호수", en: "Garden / Lake", zh_cn: "花园 / 湖", zh_tw: "花園 / 湖", ja: "庭園 / 湖", note: "구어 '연못/池塘/池'도 호수 구역으로 인식" }
+  - { ko: "연결 다리", en: "Bridge", zh_cn: "连接桥", zh_tw: "連接橋", ja: "連絡橋" }
+  - { ko: "컴퓨터실", en: "Computer Room / PC Room", zh_cn: "电脑室 / 机房", zh_tw: "電腦室", ja: "コンピュータ室 / コンピューター教室", note: "약칭: 컴실/机房" }
+  - { ko: "자재실", en: "Supply Room", zh_cn: "材料室", zh_tw: "材料室", ja: "資材室" }
+  - { ko: "복도", en: "Corridor", zh_cn: "走廊", zh_tw: "走廊", ja: "廊下" }
 
 terms:
   # [기본 시스템 및 역할]
   - { ko: "특별 수업", en: "Special Class", zh_cn: "特别课程", zh_tw: "特別課程", ja: "特別授業" }
-  - { ko: "데들리 트릭", en: "Deadly Trick", zh_cn: "致命诡计 / Deadly Trick", zh_tw: "致命詭計 / Deadly Trick", ja: "デッドリートリック", note: "게임 제목이자 특정 오브젝트(블랙홀 생성기, 연못 등) 주변 처치·시체 은폐 특수 기믹(한국어 약칭 '데트', 루나 보호 무효화)" }
-  - { ko: "화이트(생존자)", en: "White", zh_cn: "白方 / 白 / 好人", zh_tw: "白方 / 白", ja: "ホワイト / 白" }
-  - { ko: "블랙(범인)", en: "Shadow / Black", zh_cn: "黑方 / 黑 / 狼 / 凶手 / 刀", zh_tw: "黑方 / 黑 / 兇手", ja: "ブラック / 黒 / 犯人", note: "공식 영문은 Shadow, 일문은 ブラック. 중국어 '刀'는 문맥에 따라 '흉기', '범인(找刀=범인 찾기)', '살해하다(刀了=죽였다)'로 쓰임" }
-  - { ko: "흑막", en: "Mastermind", zh_cn: "黑幕", zh_tw: "黑幕", ja: "黒幕", note: "투표권 없음. 사건 미발생 시간 종료 시 단독 승리, 재판 지목 시 패배" }
-  - { ko: "전조·탈출 페이즈 / 학급 활동", en: "Escape Phase / Class Activity", zh_cn: "逃脱阶段 / 班级活动 / 做任务", zh_tw: "逃脫階段 / 班級活動", ja: "脱出フェーズ / 学級活動" }
-  - { ko: "조사", en: "Investigation", zh_cn: "调查 / 搜查", zh_tw: "調查 / 搜查", ja: "調査 / 捜査" }
-  - { ko: "학급 재판 / 처형", en: "Class Trial / Execution", zh_cn: "班级审判 / 学级裁判 / 处刑", zh_tw: "班級審判 / 處刑", ja: "学級裁判 / 処刑" }
-  - { ko: "단상 / 브리핑 / 단상 추방", en: "Podium / Briefing / Kick from Podium", zh_cn: "讲台 / 演示 / 投票赶下台", zh_tw: "講台 / 簡報 / 趕下台", ja: "演壇 / ブリーフィング / 演壇追放", note: "재판장에서 단상에 올라 지도·스크린으로 브리핑하거나 투표로 강제 하단시키는 기능" }
-  - { ko: "투표 / 스킵", en: "Vote / Skip", zh_cn: "投票 / 跳过 / 弃票", zh_tw: "投票 / 跳過 / 棄票", ja: "投票 / スキップ" }
-  - { ko: "레거시 빌드", en: "Legacy Build", zh_cn: "旧版分支 / Legacy", zh_tw: "舊版分支 / Legacy", ja: "レガシービルド" }
+  - { ko: "데들리 트릭", en: "Deadly Trick", zh_cn: "Deadly Trick", zh_tw: "Deadly Trick", ja: "デッドリートリック / Deadly Trick", note: "약칭 '데트'. 캐비닛·호수·블랙홀 등 시체 은폐 처치 기믹" }
+  - { ko: "화이트", en: "White", zh_cn: "白 / 白方 / 好人", zh_tw: "白 / 白方", ja: "ホワイト / 白" }
+  - { ko: "블랙", en: "Shadow", zh_cn: "黑 / 黑方 / 狼 / 凶手 / 刀", zh_tw: "黑 / 黑方 / 兇手", ja: "ブラック / 黒 / 犯人", note: "중국어 '刀'=흉기/범인(找刀)/살해(刀了)" }
+  - { ko: "흑막", en: "Mastermind", zh_cn: "黑幕", zh_tw: "黑幕", ja: "黒幕" }
+  - { ko: "흑막 투표소", en: "Voting Booth / Voting Station", zh_cn: "黑幕投票站 / 投票站", zh_tw: "黑幕投票站 / 投票站", ja: "黒幕投票所 / 投票所" }
+  - { ko: "탈출 페이즈 / 학급 활동", en: "Escape Phase / Class Activities", zh_cn: "逃脱阶段 / 班级活动 / 做任务", zh_tw: "逃脫階段 / 班級活動", ja: "脱出フェーズ / 学級活動" }
+  - { ko: "탈출 게이지 / 잠식 게이지", en: "Escape Gauge / Corruption Gauge", zh_cn: "逃脱进度条 / 侵蚀槽 / 侵蚀条", zh_tw: "逃脫進度條 / 侵蝕槽 / 侵蝕條", ja: "脱出ゲージ / 浸食ゲージ" }
+  - { ko: "조사 페이즈", en: "Investigation Phase", zh_cn: "调查阶段", zh_tw: "調查階段", ja: "調査フェーズ / 捜査フェーズ" }
+  - { ko: "학급 재판 / 처형", en: "Class Trial / Execution", zh_cn: "学级裁判 / 审判阶段 / 处决", zh_tw: "學級裁判 / 審判階段 / 處決", ja: "学級裁判 / 処刑" }
+  - { ko: "단상 / 발표(브리핑) / 추방 투표", en: "Podium / Present / Vote to Expel", zh_cn: "讲台 / 发表 / 投票驱逐", zh_tw: "講台 / 發表 / 投票驅逐", ja: "演壇 / 発表 / 追放に投票" }
+  - { ko: "투표 / 스킵 / 위장 투표", en: "Vote / Skip / Fake Vote", zh_cn: "投票 / 跳过 / 伪装投票", zh_tw: "投票 / 跳過 / 偽裝投票", ja: "投票 / スキップ / 偽装投票" }
 
   # [인게임 기믹 및 오브젝트]
-  - { ko: "태블릿 / 티아마트 파일 / 지도 그리기", en: "Tablet / Tiamat File / Map Drawing", zh_cn: "平板 / 提亚马特档案 / 画图", zh_tw: "平板 / 提亞馬特檔案 / 畫地圖", ja: "タブレット / ティアマトファイル / マップ描画" }
-  - { ko: "타임 다이얼", en: "Time Dial", zh_cn: "时间拨盘 / 拨盘 / 时间线", zh_tw: "時間撥盤 / 時間線", ja: "タイムダイヤル" }
-  - { ko: "틱 / 타임 다이얼 갱신 맞추기", en: "Tick / Time Sync", zh_cn: "卡点 / 卡时间 / 时间点 / 读秒", zh_tw: "卡點 / 卡時間 / 時間點", ja: "更新タイミング / 秒数合わせ", note: "중국어 '卡点/卡时间'은 기록 주기에 맞춰 행동한다는 뜻('我卡了'=렉 걸림과 구분)" }
-  - { ko: "실루엣 / 실루엣 제거", en: "Silhouette / Silhouette Removal", zh_cn: "剪影 / 删除剪影", zh_tw: "剪影 / 刪除剪影", ja: "シルエット / シルエット削除", note: "태블릿으로 원격 실루엣 제거 가능" }
-  - { ko: "사진 / 사진 위조(실루엣 위조)", en: "Photo / Photo Forgery(Silhouette Forgery)", zh_cn: "照片 / 拍照 / 伪造照片 / 剪影伪造", zh_tw: "照片 / 偽造照片 / 剪影偽造", ja: "写真 / 写真偽造 / シルエット偽造", note: "블랙 전용 기능으로 실루엣 포즈·소지품을 설정해 위조 사진 촬영 가능" }
-  - { ko: "단서 / 단서 대조 / 단서 덮어쓰기", en: "Clue / Compare Clues / Overwrite Clue", zh_cn: "线索 / 对线索 / 覆盖线索 / 顶掉线索", zh_tw: "線索 / 對線索 / 覆蓋線索", ja: "手がかり / 手がかり照合 / 手がかり上書き" }
-  - { ko: "단서 위조(조작) / 위증", en: "Clue Forgery(Tamper) / Perjury", zh_cn: "伪造线索 / 线索操纵 / 伪证 / 假线索", zh_tw: "偽造線索 / 線索操縱 / 偽證", ja: "手がかり偽造 / 手がかり操作 / 偽証" }
-  - { ko: "증거 인멸 / 단서 모호화", en: "Evidence Removal(Destroy Evidence) / Obscure Clues", zh_cn: "销毁证据 / 毁证 / 线索模糊化", zh_tw: "銷毀證據 / 線索模糊化", ja: "証拠隠滅 / 手がかりの曖昧化" }
-  - { ko: "명제", en: "Proposition", zh_cn: "命题", zh_tw: "命題", ja: "命題" }
-  - { ko: "전류차단기(퓨즈박스/배전반)", en: "Fuse Box / Circuit Breaker", zh_cn: "保险盒 / 断路器 / 电箱 / 电", zh_tw: "保險盒 / 斷路器 / 電箱", ja: "ヒューズボックス / ブレーカー" }
-  - { ko: "전력 차단(정전) / 전기 수리", en: "Power Sabotage(Blackout) / Repair", zh_cn: "切断电力 / 拆电 / 拉电 / 断电 / 修电", zh_tw: "切斷電力 / 斷電 / 修電", ja: "電力遮断 / 停電 / 修理" }
+  - { ko: "태블릿 / 티아마트 파일", en: "Tablet / Tiamat File", zh_cn: "平板 / 提亚马特文件", zh_tw: "平板 / 提亞馬特文件", ja: "タブレット / ティアマトファイル" }
+  - { ko: "타임 다이얼 / 타임라인", en: "Time Dial / Timeline", zh_cn: "时间转盘 / 时间线", zh_tw: "時間轉盤 / 時間線", ja: "タイムダイヤル / タイムライン" }
+  - { ko: "틱 / 갱신 맞추기", en: "Tick / Time Sync", zh_cn: "卡点 / 卡时间 / 读秒", zh_tw: "卡點 / 卡時間", ja: "更新タイミング / 秒数合わせ", note: "중국어 '卡点/卡时间'=기록 주기 맞추기('卡了'=렉과 구분)" }
+  - { ko: "실루엣 / 실루엣 제거", en: "Silhouette / Remove Silhouette", zh_cn: "剪影 / 移除剪影", zh_tw: "剪影 / 移除剪影", ja: "シルエット / シルエット削除" }
+  - { ko: "사진 / 실루엣 위조", en: "Photo / Forge Silhouette", zh_cn: "照片 / 伪造剪影", zh_tw: "照片 / 偽造剪影", ja: "写真 / シルエット偽装" }
+  - { ko: "명제", en: "Statement", zh_cn: "命题", zh_tw: "命題", ja: "命題" }
+  - { ko: "단서 / 단서 조작 / 거짓 명제 / 위증", en: "Clue / Clue Manipulation / False Statement / Perjury", zh_cn: "线索 / 线索篡改 / 虚假命题 / 伪证", zh_tw: "線索 / 線索竄改 / 虛假命題 / 偽證", ja: "手がかり / 手がかり操作 / 偽の命題 / 偽証" }
+  - { ko: "증거 인멸 / 단서 모호화", en: "Destroy Evidence / Obscure Clues", zh_cn: "销毁证据 / 毁证 / 模糊线索", zh_tw: "銷毀證據 / 模糊線索", ja: "証拠隠滅 / 手がかりの曖昧化" }
+  - { ko: "전류 차단기 / 전력 차단 / 전기 수리", en: "Circuit Breaker / Power Disruption / Repair", zh_cn: "断路器 / 切断电源 / 拉电 / 断电 / 修电", zh_tw: "斷路器 / 切斷電源 / 斷電 / 修電", ja: "電流遮断機 / 電力遮断 / 停電 / 修理" }
+  - { ko: "방해공작 / 감염", en: "Sabotage / Infect", zh_cn: "妨碍工作 / 破坏 / 感染", zh_tw: "妨礙工作 / 破壞 / 感染", ja: "妨害工作 / 感染" }
   - { ko: "킬 직후 정전", en: "Kill into Blackout", zh_cn: "刀完拉电 / 秒拉电", zh_tw: "刀完拉電", ja: "キル即停電" }
-  - { ko: "실시간 무전 / 통신기", en: "Radio / Communicator", zh_cn: "实时无线电 / 对讲机 / 通信器", zh_tw: "無線電 / 對講機 / 通信器", ja: "無線 / 通信機", note: "블랙-흑막 간 양방향 실시간 무전 및 인게임 통신 기록 오브젝트" }
-  - { ko: "흉기 / 흉기 진열대", en: "Weapon / Weapon Rack(Pedestal)", zh_cn: "凶器 / 凶器陈列架", zh_tw: "兇器 / 兇器陳列架", ja: "凶器 / 凶器陳列棚" }
-  - { ko: "흉기 획득(칼 줍기) / 흉기 전달(칼 건네기)", en: "Pick Up Weapon / Hand Over Weapon", zh_cn: "拿刀 / 捡刀 / 递交凶器 / 给刀 / 发刀", zh_tw: "拿刀 / 撿刀 / 遞交兇器 / 給刀", ja: "凶器を拾う / 凶器を渡す", note: "흉기 전달은 흑막 전용 지원 능력" }
-  - { ko: "연속 처치(2킬 / 추가 킬)", en: "Double Kill / Second Kill", zh_cn: "双刀 / 二刀 / 连续击杀", zh_tw: "雙刀 / 連續擊殺", ja: "連続キル / 2キル", note: "6인 이상 게임에서 첫 처치 일정 시간 후 추가 처치 가능" }
-  - { ko: "시체 / 시체 옮기기", en: "Corpse(Body) / Move Corpse", zh_cn: "尸体 / 搬尸 / 拖尸 / 藏尸", zh_tw: "屍體 / 搬屍", ja: "遺体 / 死体 / 死体運び" }
-  - { ko: "시체 신고 / 자작 신고", en: "Report Body / Self-report", zh_cn: "报警 / 报尸 / 自刀自报 / 自报", zh_tw: "報警 / 報屍 / 自報", ja: "通報 / 発見 / 自演通報", note: "중국어 '报警'은 실제 경찰 신고가 아닌 시체 발견 신고" }
-  - { ko: "포탈 / 안면 인식기 / 블랙홀 생성기 / 채광기", en: "Portal / Facial Scanner / Black Hole Generator / Miner", zh_cn: "传送门 / 人脸识别器 / 黑洞发生器 / 采矿机", zh_tw: "傳送門 / 人臉識別器 / 黑洞發生器 / 採礦機", ja: "ポータル / 顔認証機 / ブラックホール生成器 / 採掘機" }
-  - { ko: "캐비닛(사물함) / 벤트(환풍구)", en: "Cabinet / Vent", zh_cn: "柜子(储物柜) / 通风管(管道)", zh_tw: "櫃子(儲物櫃) / 通風管(管道)", ja: "キャビネット(ロッカー) / ベント" }
-  - { ko: "분신 / 벤자민", en: "Clone / Benjamin", zh_cn: "分身 / 本杰明", zh_tw: "分身 / 本傑明", ja: "分身 / ベンジャミン" }
-  - { ko: "에테르 음료 / 소다(이속 버프) / 트로피 / 배터리 충전", en: "Ether Drink / Soda / Trophy / Battery Charge", zh_cn: "以太饮料 / 汽水(加速) / 奖杯 / 电池充电", zh_tw: "以太飲料 / 汽水 / 獎盃 / 電池充電", ja: "エーテル飲料 / ソーダ / トロフィー / バッテリー充電" }
+  - { ko: "무전 / 통신기 / 지난 통신 기록", en: "Radio / Transmitter / Past Messages", zh_cn: "无线电 / 通信器 / 过往通讯记录", zh_tw: "無線電 / 通訊器 / 過往通訊記錄", ja: "無線 / 通信機 / 過去の通信記録" }
+  - { ko: "흉기 / 흉기 획득 / 흉기 전달", en: "Weapon / Acquire Weapon / Weapon Handoff", zh_cn: "凶器 / 获取凶器 / 拿刀 / 传递凶器 / 给刀", zh_tw: "兇器 / 獲取凶器 / 拿刀 / 傳遞凶器 / 給刀", ja: "凶器 / 凶器入手 / 凶器受け渡し" }
+  - { ko: "연속 처치(2킬)", en: "Double Kill", zh_cn: "双刀 / 二刀", zh_tw: "雙刀 / 二刀", ja: "連続キル / 2キル" }
+  - { ko: "시체 / 시체 끌기 / 시체 신고 / 자작 신고", en: "Body / Drag Body / Report Body / Self-report", zh_cn: "尸体 / 拖拽 / 搬尸 / 报告 / 报案 / 报警 / 自刀自报", zh_tw: "屍體 / 拖曳 / 搬屍 / 報告 / 報案 / 自報", ja: "死体 / 遺体 / 死体運び / 通報 / 自演通報", note: "중국어 '报警/报案'=시체 발견 신고" }
+  - { ko: "발자국 / 유령 / 명계", en: "Footprints / Ghost / Underworld", zh_cn: "脚印 / 幽灵 / 冥界", zh_tw: "腳印 / 幽靈 / 冥界", ja: "足跡 / ゴースト / 冥界" }
+  - { ko: "채광기 / 블랙홀 / 포탈 / 스캐너", en: "Light Core(Miner) / Black Hole / Portal / Scanner", zh_cn: "采矿机 / 黑洞 / 传送门 / 扫描", zh_tw: "採礦機 / 黑洞 / 傳送門 / 掃描", ja: "ライトコア(採掘機) / ブラックホール / ポータル / スキャン" }
+  - { ko: "캐비닛 / 벤트", en: "Cabinet / Vent", zh_cn: "柜子 / 储物柜 / 通风管", zh_tw: "櫃子 / 置物櫃 / 通風管", ja: "キャビネット / ロッカー / ベント" }
+  - { ko: "분신 / 벤자민", en: "Clone / Benjamin", zh_cn: "分身 / 本杰明", zh_tw: "分身 / 班傑明 / 本杰明", ja: "分身 / ベンジャミン" }
+  - { ko: "에테르 음료 / 비약 / 멸균 스프레이 / 배터리 / 냉각수 / 인체모형", en: "Ether Drink / Elixir / Sterile Spray / Battery / Coolant / Mannequin", zh_cn: "以太饮料 / 秘药 / 杀菌喷雾 / 电池 / 冷却液 / 人体模型", zh_tw: "以太飲料 / 秘藥 / 殺菌噴霧 / 電池 / 冷卻液 / 人體模型", ja: "エーテル飲料 / 秘薬 / 殺菌スプレー / バッテリー / 冷却水 / 人体模型" }
 
   # [추리 및 멀티플레이 로비 은어]
   - { ko: "확백 / 확흑(확범)", en: "Confirmed White(Hard Clear) / Confirmed Shadow", zh_cn: "铁白 / 铁黑 / 铁狼", zh_tw: "鐵白 / 鐵黑", ja: "白確 / 黒確" }
-  - { ko: "맞백(상호 확백) / 동선 겹침", en: "Mutual Clear / Paired Alibi", zh_cn: "互白 / 互保 / 同路 / 绑定", zh_tw: "互白 / 互保 / 同路", ja: "相互白 / 同行動 / ライン" }
-  - { ko: "알리바이 / 동선", en: "Alibi / Route", zh_cn: "不在场证明 / 动线 / 路线", zh_tw: "不在場證明 / 動線 / 路線", ja: "アリバイ / 動線(ルート)" }
+  - { ko: "맞백 / 동선 겹침", en: "Mutual Clear / Paired Alibi", zh_cn: "互白 / 互保 / 同路 / 绑定", zh_tw: "互白 / 互保 / 同路", ja: "相互白 / 同行動 / ライン" }
+  - { ko: "알리바이 / 동선", en: "Alibi / Route", zh_cn: "不在场证明 / 动线 / 路线", zh_tw: "不在場證明 / 動線 / 路線", ja: "アリバイ / 動線" }
   - { ko: "용의선상 / 인원 압축(소거법)", en: "Suspect Pool / Process of Elimination", zh_cn: "嫌疑人 / 锁狼 / 排水", zh_tw: "嫌疑人 / 鎖狼 / 排水", ja: "容疑者絞り / グレー詰め / 消去法" }
-  - { ko: "몰아가기(정치질 / 누명)", en: "Pushing / Framing", zh_cn: "带节奏 / 泼脏水 / 抗推", zh_tw: "帶節奏 / 潑髒水", ja: "誘導 / なすりつけ" }
+  - { ko: "몰아가기 / 누명", en: "Pushing / Framing", zh_cn: "带节奏 / 泼脏水 / 抗推", zh_tw: "帶節奏 / 潑髒水", ja: "誘導 / なすりつけ" }
   - { ko: "렉 / 핑 / 튕김", en: "Lag / Ping / Disconnected(DC)", zh_cn: "卡了 / 延迟 / 掉线", zh_tw: "卡了 / 延遲 / 斷線", ja: "ラグ / ピング / 回線落ち" }
