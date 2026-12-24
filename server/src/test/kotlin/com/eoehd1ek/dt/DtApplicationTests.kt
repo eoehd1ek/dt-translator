@@ -8,19 +8,30 @@ import org.mockito.Mockito
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.boot.test.web.server.LocalManagementPort
+import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.http.HttpHeaders
 import org.springframework.http.MediaType
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.post
 import tools.jackson.databind.ObjectMapper
+import java.net.URI
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
 import kotlin.test.assertEquals
 
-@SpringBootTest(properties = ["APP_TOKEN=test-token", "OPENAI_API_KEY=test-key", "OPENAI_MODEL=gpt-4o-mini"])
+@SpringBootTest(
+	webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+	properties = ["APP_TOKEN=test-token", "OPENAI_API_KEY=test-key", "OPENAI_MODEL=gpt-4o-mini", "management.server.port=0"],
+)
 @AutoConfigureMockMvc
 class DtApplicationTests {
 	@Autowired private lateinit var mvc: MockMvc
 	@Autowired private lateinit var mapper: ObjectMapper
+	@LocalServerPort private var serverPort: Int = 0
+	@LocalManagementPort private var managementPort: Int = 0
 	@MockitoBean private lateinit var model: TranslationModel
 	private val calls = mutableListOf<List<Long>>()
 	private var reply: (List<Long>) -> String = ::validReply
@@ -39,6 +50,23 @@ class DtApplicationTests {
 	fun `authentication precedes request validation and uses no model calls`() {
 		post("not JSON", token = null).andExpect { status { isUnauthorized() } }
 		post("not JSON", token = "wrong").andExpect { status { isUnauthorized() } }
+		assertEquals(emptyList(), calls)
+	}
+
+	@Test
+	fun `application port exposes only the public liveness path and does not call the model`() {
+		HttpClient.newHttpClient().use { client ->
+			fun get(port: Int, path: String) = client.send(
+				HttpRequest.newBuilder(URI("http://127.0.0.1:$port$path")).GET().build(),
+				HttpResponse.BodyHandlers.ofString(),
+			)
+			val health = get(serverPort, "/healthz")
+			assertEquals(200, health.statusCode())
+			assertEquals(mapper.readTree("""{"status":"UP"}"""), mapper.readTree(health.body()))
+			assertEquals(404, get(serverPort, "/actuator/health").statusCode())
+			assertEquals(404, get(serverPort, "/actuator/prometheus").statusCode())
+			assertEquals(200, get(managementPort, "/actuator/prometheus").statusCode())
+		}
 		assertEquals(emptyList(), calls)
 	}
 

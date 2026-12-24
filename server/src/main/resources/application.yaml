@@ -43,6 +43,11 @@ management:
   endpoint:
     health:
       show-details: never
+      probes:
+        enabled: true
+      group:
+        liveness:
+          additional-path: "server:/healthz"
   metrics:
     tags:
       application: ${spring.application.name}
