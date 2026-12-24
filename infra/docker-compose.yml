@@ -1,18 +1,21 @@
 services:
   server:
-    image: ${SERVER_IMAGE:?SERVER_IMAGE is required (e.g. ghcr.io/owner/dt-translator-server:latest)}
+    image: ${SERVER_IMAGE:-dt-translator-server:local}
     container_name: dt-server
     restart: unless-stopped
     env_file:
-      - .env
+      - path: .env
+        required: false
     environment:
       SERVER_PORT: "8080"
+      MANAGEMENT_PORT: "9000"
       # Fixed internal IP of the nginx container on dt-internal; matches TranslationProtection.kt
       TRUSTED_PROXY_IPS: "172.28.0.2"
       TZ: "Asia/Seoul"
       JAVA_TOOL_OPTIONS: "${JAVA_TOOL_OPTIONS:--XX:MaxRAMPercentage=75.0}"
     expose:
       - "8080"
+      - "9000"
     networks:
       dt-internal:
         ipv4_address: 172.28.0.3
@@ -28,6 +31,7 @@ services:
     restart: unless-stopped
     depends_on:
       - server
+      - grafana
     ports:
       - "80:80"
       - "443:443"
@@ -43,6 +47,105 @@ services:
       options:
         max-size: "10m"
         max-file: "5"
+
+  prometheus:
+    image: prom/prometheus:v3.2.1
+    container_name: dt-prometheus
+    restart: unless-stopped
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=90d"
+      - "--storage.tsdb.retention.size=4GB"
+      - "--web.enable-remote-write-receiver"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    expose:
+      - "9090"
+    networks:
+      - dt-internal
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  loki:
+    image: grafana/loki:3.4.2
+    container_name: dt-loki
+    restart: unless-stopped
+    command:
+      - "-config.file=/etc/loki/local-config.yaml"
+    volumes:
+      - ./monitoring/loki-config.yml:/etc/loki/local-config.yaml:ro
+      - loki_data:/loki
+    expose:
+      - "3100"
+    networks:
+      - dt-internal
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  alloy:
+    image: grafana/alloy:v1.7.5
+    container_name: dt-alloy
+    restart: unless-stopped
+    depends_on:
+      - server
+      - prometheus
+      - loki
+    command:
+      - "run"
+      - "--storage.path=/var/lib/alloy/data"
+      - "/etc/alloy/config.alloy"
+    volumes:
+      - ./monitoring/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - alloy_data:/var/lib/alloy/data
+    networks:
+      - dt-internal
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  grafana:
+    image: grafana/grafana:11.5.2
+    container_name: dt-grafana
+    restart: unless-stopped
+    depends_on:
+      - prometheus
+      - loki
+    environment:
+      GF_SECURITY_ADMIN_USER: "${GF_SECURITY_ADMIN_USER:-admin}"
+      GF_SECURITY_ADMIN_PASSWORD: "${GF_SECURITY_ADMIN_PASSWORD:-admin}"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_SERVER_DOMAIN: "dtmo.eoehd1ek.com"
+      GF_SERVER_ROOT_URL: "https://dtmo.eoehd1ek.com"
+      TZ: "Asia/Seoul"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+    expose:
+      - "3000"
+    networks:
+      - dt-internal
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  prometheus_data:
+  loki_data:
+  alloy_data:
+  grafana_data:
 
 networks:
   dt-internal:

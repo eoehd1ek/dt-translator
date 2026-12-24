@@ -1,0 +1,26 @@
+# Local development stack (Spring server built from ../server + Prometheus + Loki + Alloy + Grafana).
+# Usage from repository root:
+#   docker compose -f infra/docker-compose.yml -f infra/docker-compose.local.yml up -d --build server prometheus loki alloy grafana
+# Local endpoints:
+#   Translation API : http://localhost:8080/api/v1/translate
+#   Actuator metrics: http://localhost:9000/actuator/prometheus
+#   Grafana         : http://localhost:3000 (default admin / admin)
+
+services:
+  server:
+    build:
+      context: ../server
+      dockerfile: Dockerfile
+    image: dt-translator-server:local
+    env_file:
+      - ../server/.env
+    ports:
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:9000:9000"
+
+  grafana:
+    environment:
+      GF_SERVER_DOMAIN: "localhost"
+      GF_SERVER_ROOT_URL: "http://localhost:3000"
+    ports:
+      - "127.0.0.1:3000:3000"

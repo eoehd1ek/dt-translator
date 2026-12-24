@@ -1,5 +1,6 @@
 package com.eoehd1ek.dt
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import org.junit.jupiter.api.Test
 import org.springframework.http.HttpStatus
 import org.springframework.web.server.ResponseStatusException
@@ -504,6 +505,53 @@ class TranslationServiceTest {
 			}
 			assertEquals(HttpStatus.BAD_GATEWAY, ex.statusCode)
 		}
+	}
+
+	@Test
+	fun `records translation outcome reverse cache and OpenAI token metrics`() {
+		val registry = SimpleMeterRegistry()
+		val metrics = TranslationMetrics(registry)
+		val service = TranslationService(
+			TranslationModel { _, json ->
+				if ("나 보일러실" in json) """{"1":"我在锅炉房"}""" else """{"1":"루나 블랙"}"""
+			},
+			SystemPrompts(),
+			JsonMapper.builder().build(),
+			metrics,
+		)
+
+		service.translate(
+			TranslationRequest(
+				TranslationMode.OCR,
+				"zh-CN",
+				TargetLanguage.KO,
+				listOf(
+					TranslationMessage(1, "露娜是黑"),
+					TranslationMessage(2, "12:33"),
+					TranslationMessage(3, "확백임"),
+				),
+			),
+		)
+		// Second call hits Caffeine cache
+		service.translate(
+			TranslationRequest(TranslationMode.OCR, "zh-CN", TargetLanguage.KO, listOf(TranslationMessage(1, "露娜是黑"))),
+		)
+		// INPUT call populates reverse cache
+		service.translate(
+			TranslationRequest(TranslationMode.INPUT, "ko", TargetLanguage.ZH_CN, listOf(TranslationMessage(1, "나 보일러실"))),
+		)
+		metrics.recordOpenAiUsage(prompt = 2679, cached = 2651, completion = 42, reasoning = 0, finishReason = "stop")
+
+		assertEquals(1.0, registry.get("dt.translation.messages").tags("outcome", "model_miss", "target", "ko").counter().count())
+		assertEquals(1.0, registry.get("dt.translation.messages").tags("outcome", "bypass_non_text", "target", "ko").counter().count())
+		assertEquals(1.0, registry.get("dt.translation.messages").tags("outcome", "bypass_target_lang", "target", "ko").counter().count())
+		assertEquals(1.0, registry.get("dt.translation.messages").tags("outcome", "cache_hit", "target", "ko").counter().count())
+		assertEquals(1.0, registry.get("dt.translation.reverse.cache").tags("target", "ko").counter().count())
+		assertEquals(2679.0, registry.get("dt.openai.tokens").tags("type", "prompt").counter().count())
+		assertEquals(2651.0, registry.get("dt.openai.tokens").tags("type", "cached").counter().count())
+		assertEquals(28.0, registry.get("dt.openai.tokens").tags("type", "uncached_prompt").counter().count())
+		assertEquals(42.0, registry.get("dt.openai.tokens").tags("type", "completion").counter().count())
+		assertEquals(1.0, registry.get("dt.openai.calls").tags("finish", "stop").counter().count())
 	}
 
 	private fun awaitState(thread: Thread, expected: Thread.State) {

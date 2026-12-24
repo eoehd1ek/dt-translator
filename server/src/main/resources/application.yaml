@@ -33,6 +33,24 @@ server:
       forwarded:
         strategy: none
 
+management:
+  server:
+    port: ${MANAGEMENT_PORT:9000}
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      show-details: never
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+        dt.openai.duration: true
+
 translation:
   app-token: ${APP_TOKEN}
   # Exact IPs of trusted reverse proxies, comma-separated. Empty trusts only the socket peer.

@@ -31,6 +31,6 @@ COPY --from=build --chown=1000:1000 /workspace/extracted/application/ ./
 USER 1000:1000
 
 ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75.0"
-EXPOSE 8080
+EXPOSE 8080 9000
 
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]

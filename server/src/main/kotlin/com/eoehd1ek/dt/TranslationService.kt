@@ -2,11 +2,13 @@ package com.eoehd1ek.dt
 
 import com.github.benmanes.caffeine.cache.Caffeine
 import com.openai.models.completions.CompletionUsage
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import org.slf4j.LoggerFactory
 import org.springframework.ai.chat.messages.SystemMessage
 import org.springframework.ai.chat.messages.UserMessage
 import org.springframework.ai.chat.model.ChatModel
 import org.springframework.ai.chat.prompt.Prompt
+import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Component
 import org.springframework.stereotype.Service
@@ -83,12 +85,24 @@ fun interface TranslationModel {
 }
 
 @Component
-class OpenAiTranslationModel(private val chatModel: ChatModel) : TranslationModel {
+class OpenAiTranslationModel(
+	private val chatModel: ChatModel,
+	private val metrics: TranslationMetrics,
+) : TranslationModel {
 	private val log = LoggerFactory.getLogger(javaClass)
 
 	override fun translate(systemPrompt: String, userJson: String): String? {
-		val response = chatModel.call(Prompt(SystemMessage(systemPrompt), UserMessage(userJson)))
+		val started = System.nanoTime()
+		val response = try {
+			chatModel.call(Prompt(SystemMessage(systemPrompt), UserMessage(userJson)))
+		} catch (ex: RuntimeException) {
+			metrics.recordOpenAiError()
+			metrics.recordOpenAiDuration(System.nanoTime() - started)
+			throw ex
+		}
+		metrics.recordOpenAiDuration(System.nanoTime() - started)
 		val usage = response.metadata.usage
+		val finishReason = response.result?.metadata?.finishReason ?: "unknown"
 		if (usage.totalTokens > 0) {
 			val nativeUsage = usage.nativeUsage as? CompletionUsage
 			val cached = usage.cacheReadInputTokens
@@ -96,7 +110,13 @@ class OpenAiTranslationModel(private val chatModel: ChatModel) : TranslationMode
 				?: 0L
 			val reasoning = nativeUsage?.completionTokensDetails()?.flatMap { it.reasoningTokens() }?.orElse(null)
 				?: 0L
-			val finishReason = response.result?.metadata?.finishReason ?: "unknown"
+			metrics.recordOpenAiUsage(
+				prompt = usage.promptTokens.toLong(),
+				cached = cached,
+				completion = usage.completionTokens.toLong(),
+				reasoning = reasoning,
+				finishReason = finishReason,
+			)
 			log.info(
 				"OpenAI usage: prompt={} (cached={}), completion={} (reasoning={}), total={}, finish={}",
 				usage.promptTokens,
@@ -106,24 +126,32 @@ class OpenAiTranslationModel(private val chatModel: ChatModel) : TranslationMode
 				usage.totalTokens,
 				finishReason,
 			)
+		} else {
+			metrics.recordOpenAiUsage(0L, 0L, 0L, 0L, finishReason)
 		}
 		return response.result?.output?.text
 	}
 }
 
 @Service
-class TranslationService(
+class TranslationService @Autowired constructor(
 	private val model: TranslationModel,
 	private val prompts: SystemPrompts,
 	private val mapper: ObjectMapper,
+	private val metrics: TranslationMetrics,
 ) {
+	constructor(model: TranslationModel, prompts: SystemPrompts, mapper: ObjectMapper) :
+		this(model, prompts, mapper, TranslationMetrics(SimpleMeterRegistry()))
+
 	private data class CacheKey(val target: TargetLanguage, val normalizedText: String)
 	private data class OwnedMiss(val id: Long, val key: CacheKey, val originalText: String, val future: CompletableFuture<String>)
 
 	private val cache = Caffeine.newBuilder()
 		.maximumSize(10_000)
 		.expireAfterAccess(Duration.ofHours(24))
+		.recordStats()
 		.build<CacheKey, String>()
+		.also { metrics.bindTranslationCache(it) }
 	private val inFlight = ConcurrentHashMap<CacheKey, CompletableFuture<String>>()
 	private val jsonReader = mapper.reader().with(
 		DeserializationFeature.FAIL_ON_TRAILING_TOKENS,
@@ -144,18 +172,26 @@ class TranslationService(
 
 		try {
 			for (message in request.messages) {
-				if (!needsTranslation(message.text) || isAlreadyInTargetLanguage(message.text, request.target)) {
+				if (!needsTranslation(message.text)) {
+					metrics.recordMessageOutcome("bypass_non_text", request.target)
+					hits[message.id] = message.text.trim()
+					continue
+				}
+				if (isAlreadyInTargetLanguage(message.text, request.target)) {
+					metrics.recordMessageOutcome("bypass_target_lang", request.target)
 					hits[message.id] = message.text.trim()
 					continue
 				}
 				val normalized = normalizeText(message.text)
 				val key = normalized.takeIf { it.isNotEmpty() }?.let { CacheKey(request.target, it) }
 				if (key == null) {
+					metrics.recordMessageOutcome("model_miss", request.target)
 					ownedMessages.add(message)
 					continue
 				}
 				val cached = cache.getIfPresent(key)
 				if (cached != null) {
+					metrics.recordMessageOutcome("cache_hit", request.target)
 					hits[message.id] = cached
 					cacheReverseIfAbsent(reverseTarget, cached, message.text)
 					continue
@@ -163,6 +199,7 @@ class TranslationService(
 				val candidate = CompletableFuture<String>()
 				val existing = inFlight.putIfAbsent(key, candidate)
 				if (existing != null) {
+					metrics.recordMessageOutcome("in_flight_coalesced", request.target)
 					awaited[message.id] = existing
 					continue
 				}
@@ -175,9 +212,11 @@ class TranslationService(
 					inFlight.remove(key, candidate)
 					candidate.complete(raced)
 					ownedMisses.removeLast()
+					metrics.recordMessageOutcome("cache_hit", request.target)
 					hits[message.id] = raced
 					cacheReverseIfAbsent(reverseTarget, raced, message.text)
 				} else {
+					metrics.recordMessageOutcome("model_miss", request.target)
 					ownedMessages.add(message)
 				}
 			}
@@ -226,8 +265,8 @@ class TranslationService(
 	private fun cacheReverseIfAbsent(reverseTarget: TargetLanguage?, translated: String, original: String) {
 		if (reverseTarget == null || !needsTranslation(translated)) return
 		val reverseNormalized = normalizeText(translated)
-		if (reverseNormalized.isNotEmpty()) {
-			cache.asMap().putIfAbsent(CacheKey(reverseTarget, reverseNormalized), original.trim())
+		if (reverseNormalized.isNotEmpty() && cache.asMap().putIfAbsent(CacheKey(reverseTarget, reverseNormalized), original.trim()) == null) {
+			metrics.recordReverseCache(reverseTarget)
 		}
 	}
 

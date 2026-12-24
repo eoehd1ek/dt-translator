@@ -151,6 +151,8 @@ jobs:
           mkdir -p "$DEPLOY_DIR/certs"
 
           cp infra/docker-compose.yml infra/nginx.conf "$DEPLOY_DIR/"
+          rm -rf "$DEPLOY_DIR/monitoring"
+          cp -r infra/monitoring "$DEPLOY_DIR/monitoring"
           cd "$DEPLOY_DIR"
 
           for required in .env certs/origin.pem certs/origin.key; do
@@ -159,6 +161,11 @@ jobs:
               exit 1
             fi
           done
+
+          if ! grep -Eq '^GF_SECURITY_ADMIN_PASSWORD=.+$' .env; then
+            echo "::error::Missing GF_SECURITY_ADMIN_PASSWORD in $DEPLOY_DIR/.env"
+            exit 1
+          fi
 
           printf '%s\n' "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_ACTOR" --password-stdin
 
