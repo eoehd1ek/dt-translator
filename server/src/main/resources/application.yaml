@@ -21,7 +21,7 @@ spring:
         model: ${OPENAI_MODEL}
         reasoning-effort: none
         verbosity: low
-        prompt-cache-key: dt-glossary-v1
+        prompt-cache-key: dt-glossary-v2
         max-completion-tokens: 700
         store: false
       timeout: 10s

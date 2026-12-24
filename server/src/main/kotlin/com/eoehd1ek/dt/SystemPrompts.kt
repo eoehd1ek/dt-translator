@@ -21,13 +21,14 @@ class SystemPrompts {
 				val rows = glossary[section] as? List<*>
 				require(!rows.isNullOrEmpty()) { "glossary.yml: $section must be a nonempty list" }
 				appendLine().appendLine("[$section]")
+				appendLine("ko|en|zh|ja|note")
 				rows.forEachIndexed { index, row ->
 					val path = "$section[$index]"
 					val entry = row.asMapping(path)
-					append(DICTIONARY_KEYS.joinToString(" | ") { key ->
-						"$key: ${entry.requiredText(key, path)}"
+					append(DICTIONARY_KEYS.joinToString("|") { key ->
+						entry.requiredCell(key, path)
 					})
-					if ("note" in entry) append(" | note: ${entry.requiredText("note", path)}")
+					if ("note" in entry) append("|${entry.requiredCell("note", path)}")
 					appendLine()
 				}
 			}
@@ -66,6 +67,13 @@ class SystemPrompts {
 	private fun Map<*, *>.requiredText(key: String, path: String): String =
 		(this[key] as? String)?.takeIf { it.isNotBlank() }
 			?: error("glossary.yml: $path.$key must be nonblank text")
+
+	private fun Map<*, *>.requiredCell(key: String, path: String): String =
+		requiredText(key, path).also { value ->
+			require('|' !in value && '\n' !in value && '\r' !in value) {
+				"glossary.yml: $path.$key must not contain '|' or line breaks"
+			}
+		}
 
 	private companion object {
 		val DICTIONARY_KEYS = listOf("ko", "en", "zh", "ja")
