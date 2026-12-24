@@ -153,3 +153,5 @@ networks:
     ipam:
       config:
         - subnet: 172.28.0.0/24
+          # Keep dynamic allocations away from nginx (.2) and server (.3).
+          ip_range: 172.28.0.128/25
