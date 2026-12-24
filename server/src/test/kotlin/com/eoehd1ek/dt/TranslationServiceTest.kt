@@ -38,7 +38,7 @@ class TranslationServiceTest {
 		}, SystemPrompts(), JsonMapper.builder().build())
 
 		service.translate(request(TranslationMessage(1, " 09:41 Luna\uFF1F ")))
-		val batch = request(TranslationMessage(3, "!"), TranslationMessage(4, "0941 Luna?"), TranslationMessage(2, "New."))
+		val batch = request(TranslationMessage(3, "Hi!"), TranslationMessage(4, "0941 Luna?"), TranslationMessage(2, "New."))
 		val expected = listOf(TranslationMessage(3, "first"), TranslationMessage(4, "cached"), TranslationMessage(2, "middle"))
 		assertEquals(expected, service.translate(batch).translations)
 		assertEquals(expected, service.translate(batch).translations)
@@ -46,22 +46,50 @@ class TranslationServiceTest {
 			.translations.single().text)
 		assertEquals(listOf(
 			"[{\"id\":1,\"text\":\" 09:41 Luna\uFF1F \"}]",
-			"""[{"id":3,"text":"!"},{"id":2,"text":"New."}]""",
+			"""[{"id":3,"text":"Hi!"},{"id":2,"text":"New."}]""",
 			"""[{"id":4,"text":"0941 Luna?"}]""",
 		), calls)
 	}
 
 	@Test
-	fun `does not cache distinct messages that both normalize to an empty key`() {
+	fun `bypasses model for punctuation numbers timestamps and slash commands`() {
 		val mapper = JsonMapper.builder().build()
-		var calls = 0
+		val calls = mutableListOf<String>()
 		val service = TranslationService(TranslationModel { _, json ->
-			calls++
-			json
+			calls.add(json)
+			"""[{"id":6,"text":"lol"}]"""
 		}, SystemPrompts(), mapper)
-		assertEquals("...", service.translate(request(TranslationMessage(1, "..."))).translations.single().text)
-		assertEquals(",", service.translate(request(TranslationMessage(2, ","))).translations.single().text)
-		assertEquals(2, calls)
+
+		val response = service.translate(
+			request(
+				TranslationMessage(1, "..."),
+				TranslationMessage(2, ","),
+				TranslationMessage(3, " 12:33 "),
+				TranslationMessage(4, "???"),
+				TranslationMessage(5, "/help"),
+				TranslationMessage(6, "\u314B\u314B"),
+				TranslationMessage(7, "100%"),
+			),
+		)
+
+		assertEquals(
+			listOf(
+				TranslationMessage(1, "..."),
+				TranslationMessage(2, ","),
+				TranslationMessage(3, "12:33"),
+				TranslationMessage(4, "???"),
+				TranslationMessage(5, "/help"),
+				TranslationMessage(6, "lol"),
+				TranslationMessage(7, "100%"),
+			),
+			response.translations,
+		)
+		assertEquals(listOf("""[{"id":6,"text":"ㅋㅋ"}]"""), calls)
+
+		// Purely non-translatable batch makes zero upstream calls.
+		val pureSymbols = service.translate(request(TranslationMessage(10, "09:41"), TranslationMessage(11, "!")))
+		assertEquals(listOf(TranslationMessage(10, "09:41"), TranslationMessage(11, "!")), pureSymbols.translations)
+		assertEquals(1, calls.size)
 	}
 
 	@Test

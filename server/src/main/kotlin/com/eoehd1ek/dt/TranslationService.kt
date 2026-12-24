@@ -21,6 +21,14 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutionException
 
+private val SLASH_COMMAND = Regex("^/[A-Za-z0-9_-]+$")
+
+internal fun needsTranslation(text: String): Boolean {
+	val trimmed = text.trim()
+	if (trimmed.isEmpty() || SLASH_COMMAND.matches(trimmed)) return false
+	return trimmed.codePoints().anyMatch(Character::isLetter)
+}
+
 internal fun normalizeText(text: String): String = buildString {
 	Normalizer.normalize(text.trim(), Normalizer.Form.NFKC).codePoints().forEach { codePoint ->
 		val keep = when (codePoint) {
@@ -94,6 +102,10 @@ class TranslationService(
 
 		try {
 			for (message in request.messages) {
+				if (!needsTranslation(message.text)) {
+					hits[message.id] = message.text.trim()
+					continue
+				}
 				val normalized = normalizeText(message.text)
 				val key = normalized.takeIf { it.isNotEmpty() }?.let { CacheKey(request.target, it) }
 				if (key == null) {

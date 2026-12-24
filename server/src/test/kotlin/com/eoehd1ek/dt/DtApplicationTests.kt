@@ -67,8 +67,7 @@ class DtApplicationTests {
 
 	@Test
 	fun `accepts exact text limits counted in Unicode code points`() {
-		val symbol = String(Character.toChars(0x1F642))
-		post(body(List(5) { TranslationMessage(it.toLong(), symbol.repeat(200)) }), peer = "192.0.2.3")
+		post(body(List(5) { TranslationMessage(it.toLong(), String(Character.toChars(0x20000 + it)).repeat(200)) }), peer = "192.0.2.3")
 			.andExpect { status { isOk() } }
 		assertEquals(listOf(listOf(0L, 1L, 2L, 3L, 4L)), calls)
 	}
