@@ -117,9 +117,11 @@ flowchart TD
 
 #### 클라이언트 릴리즈 (`release-client.yml`)
 
+`client-v*` 태그를 푸시할 때만 시작하며, 태그 커밋이 `main` 이력에 있어야 합니다. 태그 푸시 이벤트의 커밋으로 빌드하고, 게시 직전에 원격 태그가 여전히 같은 커밋을 가리키는지 확인합니다.
+
 ```mermaid
 flowchart TD
-    C1["client-v* 태그<br/>수동 실행"]
+    C1["client-v* 태그 푸시<br/>main 이력 확인"]
     C2["Windows Runner<br/>시크릿 주입"]
     C3["dotnet publish<br/>win-x64 / zip"]
     C4["GitHub Releases<br/>자동 업로드"]

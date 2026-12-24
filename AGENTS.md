@@ -61,4 +61,4 @@ OCR 반투명 배경 노이즈 방어 및 캐시 히트율 향상을 위해 클�
 - `infra/nginx.conf`: 리버스 프록시 및 `client_max_body_size 16k;` (`413 Payload Too Large`), `X-Forwarded-For` 헤더 전달.
 - `infra/docker-compose.yml`: `.env`(`OPENAI_API_KEY`, `OPENAI_MODEL`, `APP_TOKEN`) 런타임 주입.
 - `deploy-server.yml`: `server-v*` 태그 푸시 시, 태그 커밋이 `main` 이력에 포함된 경우에만 Docker 이미지 빌드 및 OCI 서버 배포.
-- `release-client.yml`: `client/**` 변경 또는 `v*` 태그 푸시 시 `appsettings.json`에 `SERVER_URL`, `APP_TOKEN` 시크릿 주입 → `dotnet publish` → 폴더 `.zip` 압축 후 GitHub Releases 업로드.
+- `release-client.yml`: `client-v*` 태그 푸시 시, 태그 커밋이 `main` 이력에 포함된 경우에만 `appsettings.json`에 `SERVER_URL`, `APP_TOKEN` 주입 → `dotnet publish` → Windows ZIP 압축 후 해당 태그의 GitHub Release에 업로드.
