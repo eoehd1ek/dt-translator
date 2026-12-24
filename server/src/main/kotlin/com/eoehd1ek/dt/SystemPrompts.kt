@@ -23,8 +23,8 @@ class SystemPrompts {
 				rows.forEachIndexed { index, row ->
 					val path = "$section[$index]"
 					val entry = row.asMapping(path)
-					append(TargetLanguage.entries.joinToString(" | ") { language ->
-						"${language.code}: ${entry.requiredText(language.glossaryKey, path)}"
+					append(DICTIONARY_KEYS.joinToString(" | ") { key ->
+						"$key: ${entry.requiredText(key, path)}"
 					})
 					if ("note" in entry) append(" | note: ${entry.requiredText("note", path)}")
 					appendLine()
@@ -54,4 +54,8 @@ class SystemPrompts {
 	private fun Map<*, *>.requiredText(key: String, path: String): String =
 		(this[key] as? String)?.takeIf { it.isNotBlank() }
 			?: error("glossary.yml: $path.$key must be nonblank text")
+
+	private companion object {
+		val DICTIONARY_KEYS = listOf("ko", "en", "zh", "ja")
+	}
 }
