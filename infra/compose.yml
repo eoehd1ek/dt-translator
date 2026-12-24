@@ -31,7 +31,6 @@ services:
     restart: unless-stopped
     depends_on:
       - server
-      - grafana
     ports:
       - "80:80"
       - "443:443"

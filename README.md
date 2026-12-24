@@ -152,11 +152,11 @@ flowchart TD
 
 ### 4. OCI Self-hosted Runner 초기 설정 (최초 1회)
 
-OCI Ubuntu ARM64 인스턴스에 Docker 및 Docker Compose v2가 설치된 상태에서 아래 순서로 준비합니다.
+OCI Ubuntu ARM64 인스턴스에 Docker, Docker Compose v2, `rsync`가 설치된 상태에서 아래 순서로 준비합니다. `rsync`가 없다면 `sudo apt-get install -y rsync`로 설치합니다.
 
 #### ① 배포 디렉터리 구조
 
-워크플로우가 `docker-compose.yml`, `nginx.conf`, `monitoring/`을 자동으로 동기화하며, 아래 **3개 비밀/인증 파일**은 OCI 서버에 직접 1회 배치해야 합니다.
+워크플로우가 `compose.yml`, `nginx.conf`, `monitoring/`을 자동으로 동기화합니다. Compose가 자동으로 병합하는 `compose.override.yml`에는 모니터링 서비스별 설정 해시를 기록하며, 설정이 바뀐 서비스는 배포 시 데이터 볼륨을 유지한 채 재생성됩니다. 기존 OCI 배포 디렉터리의 `docker-compose.yml`과 `compose.override.yaml`은 새 파일이 준비되면 워크플로우가 정리합니다. 아래 **3개 비밀/인증 파일**은 OCI 서버에 직접 1회 배치해야 합니다.
 
 ```text
 ~/dt-translator/infra/
@@ -164,7 +164,8 @@ OCI Ubuntu ARM64 인스턴스에 Docker 및 Docker Compose v2가 설치된 상�
 ├── certs/
 │   ├── origin.pem        # (수동 생성) Cloudflare Origin Certificate
 │   └── origin.key        # (수동 생성, chmod 600) Cloudflare Origin Private Key
-├── docker-compose.yml    # (자동 동기화)
+├── compose.yml           # (자동 동기화)
+├── compose.override.yml  # (자동 생성) 모니터링 설정 변경 감지
 ├── nginx.conf            # (자동 동기화)
 └── monitoring/           # (자동 동기화) Prometheus, Loki, Alloy, Grafana 설정·대시보드
 ```
@@ -228,7 +229,7 @@ chmod 600 ~/dt-translator/infra/.env
 `server/.env`를 준비한 뒤 아래 명령으로 번역 서버와 모니터링 스택을 함께 실행할 수 있습니다.
 
 ```bash
-docker compose -f infra/docker-compose.yml -f infra/docker-compose.local.yml up -d --build server prometheus loki alloy grafana
+docker compose -f infra/compose.yml -f infra/compose.local.yml up -d --build server prometheus loki alloy grafana
 ```
 
 - 번역 API: `http://localhost:8080/api/v1/translate`

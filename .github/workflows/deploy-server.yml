@@ -123,24 +123,44 @@ jobs:
           trap 'docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
 
           DEPLOY_DIR="$HOME/${OCI_DEPLOY_PATH}/infra"
-          mkdir -p "$DEPLOY_DIR/certs"
-
-          cp infra/docker-compose.yml infra/nginx.conf "$DEPLOY_DIR/"
-          rm -rf "$DEPLOY_DIR/monitoring"
-          cp -r infra/monitoring "$DEPLOY_DIR/monitoring"
-          cd "$DEPLOY_DIR"
-
           for required in .env certs/origin.pem certs/origin.key; do
-            if [ ! -f "$required" ]; then
+            if [ ! -f "$DEPLOY_DIR/$required" ]; then
               echo "::error::Missing required file on OCI: $DEPLOY_DIR/$required"
               exit 1
             fi
           done
 
-          if ! grep -Eq '^GF_SECURITY_ADMIN_PASSWORD=.+$' .env; then
+          if ! grep -Eq '^GF_SECURITY_ADMIN_PASSWORD=.+$' "$DEPLOY_DIR/.env"; then
             echo "::error::Missing GF_SECURITY_ADMIN_PASSWORD in $DEPLOY_DIR/.env"
             exit 1
           fi
+          if ! command -v rsync >/dev/null; then
+            echo "::error::rsync is required on the OCI runner. Install it before deploying."
+            exit 1
+          fi
+
+          cp infra/compose.yml infra/nginx.conf "$DEPLOY_DIR/"
+          rsync -a --checksum --delete-delay infra/monitoring/ "$DEPLOY_DIR/monitoring/"
+          cd "$DEPLOY_DIR"
+
+          # Let Compose recreate only services whose mounted configuration changed.
+          config_hash() {
+            sha256sum | cut -d ' ' -f 1
+          }
+          prometheus_hash=$(config_hash < monitoring/prometheus.yml)
+          loki_hash=$(config_hash < monitoring/loki-config.yml)
+          alloy_hash=$(config_hash < monitoring/alloy/config.alloy)
+          grafana_hash=$(find monitoring/grafana/provisioning -type f -print0 \
+            | LC_ALL=C sort -z | xargs -0 -r sha256sum | config_hash)
+          {
+            printf 'services:\n'
+            printf '  prometheus:\n    labels:\n      io.github.eoehd1ek.monitoring-config: "%s"\n' "$prometheus_hash"
+            printf '  loki:\n    labels:\n      io.github.eoehd1ek.monitoring-config: "%s"\n' "$loki_hash"
+            printf '  alloy:\n    labels:\n      io.github.eoehd1ek.monitoring-config: "%s"\n' "$alloy_hash"
+            printf '  grafana:\n    labels:\n      io.github.eoehd1ek.monitoring-config: "%s"\n' "$grafana_hash"
+          } > compose.override.yml.tmp
+          mv compose.override.yml.tmp compose.override.yml
+          rm -f -- docker-compose.yml compose.override.yaml
 
           printf '%s\n' "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_ACTOR" --password-stdin
 
@@ -154,10 +174,8 @@ jobs:
           chmod 600 .env.tmp
           mv .env.tmp .env
 
-          export SERVER_IMAGE
-          docker compose pull
-          docker compose up -d --no-build --remove-orphans
-          docker compose exec -T nginx sh -eu -c '
+          docker compose up -d --pull always --no-build --remove-orphans
+          if ! docker compose exec -T nginx sh -eu -c '
             i=0
             while true; do
               pid=$(cat /run/nginx.pid 2>/dev/null || true)
@@ -173,5 +191,40 @@ jobs:
             done
             nginx -t
             nginx -s reload
-          '
-          docker image prune -af --filter "until=72h"
+          '; then
+            docker compose ps
+            docker compose logs --tail 30 nginx
+            exit 1
+          fi
+
+          # An unauthenticated POST must reach Spring and return 401 without calling OpenAI.
+          status=""
+          for attempt in {1..15}; do
+            status=$(docker compose exec -T nginx curl --silent --insecure --noproxy '*' \
+                --max-time 3 --output /dev/null --write-out '%{http_code}' \
+                --resolve dt.eoehd1ek.com:443:127.0.0.1 --request POST \
+                https://dt.eoehd1ek.com/api/v1/translate) || status=""
+            if [[ "$status" == 401 ]]; then
+              break
+            fi
+            if [[ "$attempt" != 15 ]]; then sleep 2; fi
+          done
+          if [[ "$status" != 401 ]]; then
+            echo "::error::Translation route through Nginx returned ${status:-no response}; expected HTTP 401."
+            docker compose ps -a || true
+            docker compose logs --tail 30 nginx || true
+            docker compose logs --tail 50 server || true
+            exit 1
+          fi
+          echo "Translation route through Nginx returned HTTP 401 as expected."
+
+          # Monitoring connectivity is reported separately from translation availability.
+          for url in http://prometheus:9090/-/ready http://loki:3100/ready; do
+            if docker compose exec -T grafana curl --fail --silent --show-error \
+                --noproxy '*' --max-time 3 --retry 4 --retry-all-errors \
+                --retry-delay 2 --retry-max-time 25 --output /dev/null "$url"; then
+              echo "Grafana can reach $url"
+            else
+              echo "::warning::Grafana cannot reach $url. Check Docker DNS and the data source container."
+            fi
+          done
