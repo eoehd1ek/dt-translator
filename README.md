@@ -37,7 +37,8 @@
 
 ### 2. 실시간 채팅 번역
 
-기본적으로 번역이 활성화 상태입니다.
+기본적으로 번역이 활성화 상태입니다.  
+로비·회의 채팅뿐 아니라 학급활동 중 **블랙-흑막 채팅**과 **메시지 기계 UI**도 별도 설정 없이 자동으로 감지해 번역합니다.
 
 > ## [!CAUTION]
 >
@@ -250,7 +251,7 @@ docker compose -f infra/compose.yml -f infra/compose.local.yml up -d --build ser
 | Infra (`/infra`) | Docker Compose, Nginx (`nginx:latest`), Cloudflare Proxy / Zero Trust Access, Prometheus, Loki, Grafana Alloy, Grafana |
 | CI/CD (`/.github/workflows`) | GitHub Actions, GHCR, OCI ARM64 Self-hosted Runner |
 
-- 무설정 실행: 별도 채팅 영역 지정 없이 게임과 프로그램만 실행하면 16:9 뷰포트 기준으로 채팅창을 자동 추적합니다.
+- 무설정 실행: 별도 영역 지정 없이 게임과 프로그램만 실행하면 16:9 뷰포트 기준으로 일반 채팅, 블랙-흑막 채팅, 메시지 기계 UI를 자동 추적합니다.
 - 클릭 통과 투명 오버레이: `PerMonitorV2` DPI 인식과 `WS_EX_TRANSPARENT` 오버레이로 게임 조작을 방해하지 않으며, 백신 오탐 방지를 위해 Win32 `RegisterHotKey`만 사용합니다.
 - 2단 캐싱 및 토큰 최적화: 클라이언트 로컬 LRU 캐시(2,000건), 서버 부분 배치 캐시(Caffeine 10,000건), `INPUT` 역캐싱, 번역 불필요 텍스트 우회, OpenAI Prompt Caching(`glossary.yml` 정적 테이블 프롬프트) 및 경량 JSON 포맷으로 비용과 지연을 최소화합니다.
 - 안전한 프록시 및 모니터링: OpenAI API 키는 서버에만 보관하며 Cloudflare + Nginx + Spring Rate Limit(IP당 분당 30회, 전역 일일 30,000회)으로 남용을 방어합니다. 내부 9000 포트 메트릭과 컨테이너 로그는 Alloy → Prometheus/Loki → Grafana(Cloudflare Access 보호)로 수집·시각화합니다.

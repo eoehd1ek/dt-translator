@@ -25,7 +25,8 @@ internal static class ChatBlockGrouper
     private const double MinNicknameToMessageGap = 0.006;
     private const double MaxNicknameWidth = 0.14;
 
-    public static ChatTextBlock[] Group(IReadOnlyList<OcrDetectedLine> rawLines, NormalizedRect viewportRoi, int maxCharacters)
+    public static ChatTextBlock[] Group(IReadOnlyList<OcrDetectedLine> rawLines, NormalizedRect viewportRoi, int maxCharacters,
+        bool detectNicknames = true)
     {
         if (rawLines.Count == 0)
             return [];
@@ -81,7 +82,8 @@ internal static class ChatBlockGrouper
         for (int i = 0; i < merged.Count; i++)
         {
             var current = merged[i];
-            bool isNickname = !previousWasNickname
+            bool isNickname = detectNicknames
+                && !previousWasNickname
                 && current.LineCount == 1
                 && i + 1 < merged.Count
                 && IsNicknameBeforeMessage(current, merged[i + 1]);

@@ -156,14 +156,17 @@ internal sealed class ClientPipeline(ClientSettings settings, TranslationLanguag
                     if (image is not null)
                     {
                         var viewport = ViewportGeometry.Centered16By9(game.ClientBounds);
-                        var actualRoi = viewport.Width > 0 && viewport.Height > 0
-                            ? new NormalizedRect(
-                                (double)(region.Left - viewport.Left) / viewport.Width,
-                                (double)(region.Top - viewport.Top) / viewport.Height,
-                                (double)region.Width / viewport.Width,
-                                (double)region.Height / viewport.Height)
-                            : settings.NormalizedRect;
+                        var actualRoi = ToNormalizedRoi(region, viewport, settings.NormalizedRect);
                         var grouped = ChatBlockGrouper.Group(engine.ReadLines(image, mode.Source, cancellationToken), actualRoi, MaxLineCharacters);
+                        using var messagePanel = capture.CaptureMessagePanel(game.Window, game.ClientBounds, out var panelRegion);
+                        if (messagePanel is not null)
+                        {
+                            var panelRoi = ToNormalizedRoi(panelRegion, viewport, ChatCapture.MessagePanelRect);
+                            var panelGrouped = ChatBlockGrouper.Group(engine.ReadLines(messagePanel, mode.Source, cancellationToken),
+                                panelRoi, MaxLineCharacters, detectNicknames: false);
+                            if (panelGrouped.Length > 0)
+                                grouped = [.. grouped, .. panelGrouped];
+                        }
                         string targetCode = mode.Target.GetCode();
                         var lines = ToOcrLines(grouped, targetCode);
                         if (ReferenceEquals(mode, Volatile.Read(ref _mode)) && GetActiveGame() == game)
@@ -220,6 +223,15 @@ internal sealed class ClientPipeline(ClientSettings settings, TranslationLanguag
         return frame is not null && ReferenceEquals(frame.Mode, Volatile.Read(ref _mode))
             && frame.Game == GetActiveGame() ? frame.Batch : null;
     }
+
+    private static NormalizedRect ToNormalizedRoi(Rectangle region, Rectangle viewport, NormalizedRect fallback) =>
+        viewport.Width > 0 && viewport.Height > 0
+            ? new NormalizedRect(
+                (double)(region.Left - viewport.Left) / viewport.Width,
+                (double)(region.Top - viewport.Top) / viewport.Height,
+                (double)region.Width / viewport.Width,
+                (double)region.Height / viewport.Height)
+            : fallback;
 
     private static OcrLine[] ToOcrLines(ChatTextBlock[] blocks, string targetLanguage)
     {
